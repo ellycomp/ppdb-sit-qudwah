@@ -999,3 +999,83 @@ function adminListReceipts(token, registrationNo) {
   const sh = getPaymentSheet_();
   const last = sh.getLastRow();
   if (last < 2) return { ok: true, data: [] };
+
+  const rows = sh.getRange(2, 1, last - 1, 19).getValues()
+    .filter(function(r) {
+      return !registrationNo || String(r[2]) === String(registrationNo);
+    });
+
+  rows.reverse();
+  return {
+    ok: true,
+    data: rows.map(function(r) {
+      return {
+        waktu: r[0] instanceof Date
+          ? Utilities.formatDate(r[0], Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm")
+          : String(r[0] || ""),
+        nomorKwitansi: String(r[1] || ""),
+        nomor: String(r[2] || ""),
+        nama: String(r[3] || ""),
+        tanggal: String(r[5] || ""),
+        jenis: String(r[7] || ""),
+        bayar: Number(r[12] || 0),
+        akumulasi: Number(r[13] || 0),
+        sisa: Number(r[14] || 0),
+        url: String(r[17] || ""),
+        unit: String(r[18] || "")
+      };
+    })
+  };
+}
+
+/* =========================
+   UTILITAS
+========================= */
+
+function formatRupiah_(value) {
+  return "Rp " + Number(value || 0).toLocaleString("id-ID");
+}
+
+function formatDateReceipt_(value) {
+  if (!value) return "-";
+  const parts = String(value).split("-");
+  if (parts.length === 3) {
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return Utilities.formatDate(date, Session.getScriptTimeZone(), "dd MMMM yyyy");
+  }
+  return String(value);
+}
+
+function terbilangRupiah_(number) {
+  let n = Math.floor(Math.abs(Number(number) || 0));
+  if (!n) return "Nol rupiah";
+
+  const words = [
+    "", "satu", "dua", "tiga", "empat", "lima", "enam",
+    "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"
+  ];
+
+  function spell(x) {
+    if (x < 12) return words[x];
+    if (x < 20) return spell(x - 10) + " belas";
+    if (x < 100) return spell(Math.floor(x / 10)) + " puluh " + spell(x % 10);
+    if (x < 200) return "seratus " + spell(x - 100);
+    if (x < 1000) return spell(Math.floor(x / 100)) + " ratus " + spell(x % 100);
+    if (x < 2000) return "seribu " + spell(x - 1000);
+    if (x < 1000000) return spell(Math.floor(x / 1000)) + " ribu " + spell(x % 1000);
+    if (x < 1000000000) return spell(Math.floor(x / 1000000)) + " juta " + spell(x % 1000000);
+    if (x < 1000000000000) return spell(Math.floor(x / 1000000000)) + " miliar " + spell(x % 1000000000);
+    return spell(Math.floor(x / 1000000000000)) + " triliun " + spell(x % 1000000000000);
+  }
+
+  return spell(n).replace(/\s+/g, " ").trim() + " rupiah";
+}
+
+function escapeHtml_(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
