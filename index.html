@@ -1,28 +1,324 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
-<title>Formulir PPDB SIT Qudwah</title>
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pendaftaran Siswa Baru | SIT Qudwah</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;min-height:100%;background:#fff}
-body{overflow-x:hidden}
-main{width:100%;min-height:100vh;min-height:100dvh}
-iframe{display:block;width:100%;height:100vh;height:100dvh;min-height:700px;border:0;background:#fff}
+:root{--navy:#12324a;--blue:#176b87;--gold:#d7ad5b;--ink:#203344;--muted:#718096;--bg:#f2f6f8;--line:#e3eaf0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
+.hero{background:linear-gradient(125deg,#102d43,#176b87);color:#fff;padding:26px 18px 74px}
+.hero-in{max-width:980px;margin:auto;display:flex;align-items:center;gap:15px}
+.school{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;opacity:.86}.brand{font-size:20px;font-weight:800;margin-top:5px}
+.wrap{max-width:980px;margin:-48px auto 55px;padding:0 15px}
+.card{background:white;border-radius:18px;box-shadow:0 10px 35px #18384d12;margin-bottom:16px}
+.intro{padding:27px;border-top:5px solid var(--gold)}
+h1{font-size:27px;color:var(--navy);margin:0 0 9px}.intro p{color:var(--muted);line-height:1.6;margin:0}
+.steps{display:flex;gap:7px;margin-top:22px;overflow:auto;padding-bottom:3px}
+.step{flex:1;min-width:80px;text-align:center;font-size:11px;color:#82909d}
+.dot{width:27px;height:27px;border-radius:50%;background:#e9eff3;color:#607080;display:grid;place-items:center;margin:0 auto 6px;font-weight:700}
+.step.active{color:var(--blue);font-weight:700}.step.active .dot{background:var(--blue);color:white}.step.done .dot{background:#dff3e9;color:#16834d}
+.progress{height:7px;background:#e8eef2;border-radius:99px;margin-top:17px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--gold));transition:width .2s}
+.section{padding:25px}.section-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:18px}
+.section h2{margin:0;color:var(--navy);font-size:20px}.section-desc{font-size:13px;color:var(--muted);margin-top:6px}
+.field{padding:15px 0;border-bottom:1px solid #edf1f4}.field:last-child{border-bottom:0}
+label.title{display:block;font-size:14px;font-weight:700;margin-bottom:9px}.req{color:#c64747}.hint{font-size:12px;color:var(--muted);margin:-3px 0 9px}
+input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;border:1px solid #d8e2e9;background:#fbfdff;border-radius:10px;padding:13px 14px;font:inherit;color:var(--ink);outline:none}
+textarea{min-height:80px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #176b8718}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.opt{display:flex;gap:9px;align-items:flex-start;padding:11px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:13px}
+.opt:has(input:checked){border-color:var(--blue);background:#f1f8fb}.opt input{accent-color:var(--blue);margin-top:2px}
+.filebox{border:1px dashed #b8c8d3;border-radius:12px;padding:15px;background:#fbfdff}
+.filebox input{width:100%;font-size:13px}.filehint{font-size:11px;color:var(--muted);margin-top:8px}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:20px}
+button{border:0;border-radius:10px;padding:13px 21px;font-weight:700;font-size:14px;cursor:pointer}
+.btn-secondary{background:#eaf0f4;color:var(--navy)}.btn-primary{background:var(--navy);color:#fff;box-shadow:0 5px 14px #12324a25}.btn-primary:disabled{opacity:.55;cursor:wait}
+.error{display:none;margin-top:14px;padding:12px;border-radius:10px;background:#fff0ef;color:#a52a25;font-size:13px}
+.success{display:none;text-align:center;padding:42px 24px}.success .tick{width:65px;height:65px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:#e4f6ec;color:#16834d;font-size:34px}
+.receipt{background:#f4f8fa;border-radius:12px;padding:14px;margin:20px auto;max-width:360px}
+.footer{text-align:center;font-size:11px;color:#84919c;padding:14px}
+.admin-button{display:inline-block;padding:10px 20px;background:#12324a;color:white;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:8px}
+@media(max-width:600px){.hero{padding:20px 15px 68px}.brand{font-size:17px}#schoolLogo{width:82px!important;height:82px!important}.wrap{padding:0 10px}.intro,.section{padding:20px;border-radius:14px}h1{font-size:23px}.section h2{font-size:18px}.nav button{padding:12px 15px}}
 </style>
+<script>const SUPABASE_URL="https://krctodqnjlmhochsvxm.supabase.co";const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";</script>
 </head>
 <body>
-<main>
-<iframe
- src="https://script.google.com/macros/s/AKfycbwO_tiHq5tDnt8OhoDZPUsywZthjI-4Ki2pr3SOt-Jr6jhp6eop33ysmXebz8hDLikD/exec"
- title="Formulir Pendaftaran PPDB SIT Qudwah"
- loading="eager"
- allow="camera; microphone"
- referrerpolicy="strict-origin-when-cross-origin">
-</iframe>
+<header class="hero">
+ <div class="hero-in">
+  <img id="schoolLogo" alt="Lambang SIT Qudwah"
+       style="width:110px;height:110px;object-fit:contain;background:white;border-radius:12px;flex-shrink:0;">
+  <div>
+   <div class="school">Sekolah Islam Terpadu Qudwah</div>
+   <div class="brand">Penerimaan Peserta Didik Baru</div>
+  </div>
+ </div>
+</header>
+
+<main class="wrap">
+<section class="card intro">
+<h1>Pendaftaran Siswa Baru</h1>
+<p>Selamat datang di layanan pendaftaran peserta didik baru SIT Qudwah. Silakan lengkapi data dengan benar sesuai dokumen resmi.</p>
+<p id="draftNotice" style="margin-top:12px;padding:10px 12px;background:#eef7fb;border-radius:9px;font-size:12px;color:#176b87;">Isian formulir disimpan otomatis pada perangkat ini selama maksimal 30 hari. Dokumen yang diunggah perlu dipilih kembali jika halaman dibuka ulang.</p>
+<div class="steps" id="steps"></div><div class="progress"><div class="bar" id="bar"></div></div>
+</section>
+<form id="psbForm" novalidate>
+<div class="card section" id="sectionCard"></div>
+<div class="error" id="error"></div>
+<div class="nav"><button type="button" class="btn-secondary" id="prev">← Sebelumnya</button><button type="button" class="btn-primary" id="next">Selanjutnya →</button></div>
+</form>
+<section class="card success" id="success"><div class="tick">✓</div><h1>Pendaftaran Berhasil</h1><p id="successText"></p><div class="receipt" id="receipt"></div><p class="hint">Simpan nomor pendaftaran ini untuk keperluan konfirmasi.</p></section>
+<div class="footer">
+SIT Qudwah · Layanan Pendaftaran Peserta Didik Baru<br><br>
+<button type="button" class="admin-button" onclick="bukaAdmin()">LOGIN ADMIN</button>
+</div>
 </main>
+
+<script>
+const sections = [
+ {title:"DATA CALON SISWA",desc:"Lengkapi identitas calon peserta didik.",fields:[
+  ["select","unit","Unit Pendidikan",1,["SD IT Qudwah Sungai Rengit","KB Islam Terpadu Qudwah"]],
+  ["text","nama","Nama Lengkap",1],["text","panggilan","Nama Panggilan",1],["radio","gender","Jenis Kelamin",1,["Laki-laki","Perempuan"]],
+  ["text","nisn","NISN",0],["text","nik","Nomor Induk Kependudukan (NIK)",1],["text","kk","Nomor Kartu Keluarga (KK)",1],
+  ["text","tempat_lahir","Tempat Lahir",1],["date","tanggal_lahir","Tanggal Lahir",0],["text","akta_no","No. Registrasi Akta Kelahiran",0],
+  ["check","kewarganegaraan","Kewarganegaraan",1,["Indonesia","WNA"]],["text","negara","Nama Negara (khusus WNA)",0],
+  ["check","kebutuhan","Berkebutuhan Khusus",1,["Tidak","Netra","Rungu","Grahita Ringan","Grahita Sedang","Daksa Ringan","Tuna Ganda","Cerdas Istimewa","Bakat Istimewa","Kesulitan Belajar","Narkoba","Indigo","Down Syndrome","Autis"]],
+  ["text","alamat","Alamat Jalan",1],["text","rtrw","RT/RW",1],["text","dusun","Nama Dusun",1],["text","desa","Nama Desa",1],["text","kodepos","Kode Pos",1],["text","koordinat","Lintang, Bujur (Titik Koordinat)",0],
+  ["check","tempat_tinggal","Tempat Tinggal",1,["Bersama Orang Tua","Bersama Wali","Kos","Asrama","Panti Asuhan"]]
+ ]},
+ {title:"DATA AYAH KANDUNG",desc:"Data orang tua kandung (ayah).",fields:[
+  ["text","nama","Nama Ayah Kandung",1],["text","nik","NIK Ayah",1],["text","tahun_lahir","Tahun Lahir",1],
+  ["check","pendidikan","Pendidikan",1,["Tidak Sekolah","Putus SD","Tamat SD","SMP Sederajat","SMA Sederajat","D 1","D 2","D 3","D 4 / S 1","S 2","S 3"]],
+  ["check","pekerjaan","Pekerjaan",1,["Tidak bekerja","Nelayan","Petani","Peternak","PNS/TNI/Polri","Karyawan Swasta","Pedagang Besar","Wiraswasta","Buruh","Pensiunan","Meninggal Dunia"]],
+  ["check","penghasilan","Penghasilan Bulanan",1,["< Rp 500.000,-","Rp 500.000,- – Rp 999.999,-","Rp 1.000.000,- – Rp 1.999.999,-","Rp 2.000.000,- – Rp 4.999.999,-","Rp 5.000.000,- – Rp 20.000.000,-","> Rp 20.000.000,-","Tidak berpenghasilan"]],
+  ["check","kebutuhan","Berkebutuhan Khusus",1,["Tidak","Netra","Rungu","Grahita Ringan","Grahita Sedang","Daksa Ringan","Tuna Ganda","Cerdas Istimewa","Bakat Istimewa","Kesulitan Belajar","Narkoba","Indigo","Down Syndrome","Autis"]]
+ ]},
+ {title:"DATA IBU KANDUNG",desc:"Data orang tua kandung (ibu).",fields:[
+  ["text","nama","Nama Ibu Kandung",1],["text","nik","NIK Ibu",1],["text","tahun_lahir","Tahun Lahir",1],
+  ["check","pendidikan","Pendidikan",1,["Tidak Sekolah","Putus SD","Tamat SD","SMP Sederajat","SMA Sederajat","D 1","D 2","D 3","D 4 / S 1","S 2","S 3"]],
+  ["check","pekerjaan","Pekerjaan",1,["Tidak bekerja","Mengurus rumah tangga","Nelayan","Petani","Peternak","PNS/TNI/Polri","Karyawan Swasta","Pedagang Besar","Wiraswasta","Buruh","Pensiunan","Meninggal Dunia"]],
+  ["check","penghasilan","Penghasilan Bulanan",1,["< Rp 500.000,-","Rp 500.000,- – Rp 999.999,-","Rp 1.000.000,- – Rp 1.999.999,-","Rp 2.000.000,- – Rp 4.999.999,-","Rp 5.000.000,- – Rp 20.000.000,-","> Rp 20.000.000,-","Tidak berpenghasilan"]],
+  ["check","kebutuhan","Berkebutuhan Khusus",1,["Tidak","Netra","Rungu","Grahita Ringan","Grahita Sedang","Daksa Ringan","Tuna Ganda","Cerdas Istimewa","Bakat Istimewa","Kesulitan Belajar","Narkoba","Indigo","Down Syndrome","Autis"]]
+ ]},
+ {title:"DATA WALI",desc:"Isi jika calon siswa memiliki data wali.",fields:[
+  ["text","nama","Nama Wali",0],["text","nik","NIK Wali",0],["text","tahun_lahir","Tahun Lahir",0],
+  ["check","pendidikan","Pendidikan",0,["Tidak Sekolah","Putus SD","Tamat SD","SMP Sederajat","SMA Sederajat","D 1","D 2","D 3","D 4 / S 1","S 2","S 3"]],
+  ["check","pekerjaan","Pekerjaan",0,["Tidak bekerja","Nelayan","Petani","Peternak","PNS/TNI/Polri","Karyawan Swasta","Pedagang Besar","Wiraswasta","Buruh","Pensiunan","Meninggal Dunia"]],
+  ["check","penghasilan","Penghasilan Bulanan",0,["< Rp 500.000,-","Rp 500.000,- – Rp 999.999,-","Rp 1.000.000,- – Rp 1.999.999,-","Rp 2.000.000,- – Rp 4.999.999,-","Rp 5.000.000,- – Rp 20.000.000,-","> Rp 20.000.000,-","Tidak berpenghasilan"]],
+  ["check","kebutuhan","Berkebutuhan Khusus",0,["Tidak","Netra","Rungu","Grahita Ringan","Grahita Sedang","Daksa Ringan","Tuna Ganda","Cerdas Istimewa","Bakat Istimewa","Kesulitan Belajar","Narkoba","Indigo","Down Syndrome","Autis"]]
+ ]},
+ {title:"KONTAK",desc:"Informasi yang dapat digunakan sekolah untuk menghubungi keluarga.",fields:[
+  ["tel","telepon","No. Telepon Rumah",0],["tel","hp","No. HP",1],["email","email","E-mail",0]
+ ]},
+ {title:"DATA PERIODIK & DOKUMEN",desc:"Data fisik, jarak rumah ke sekolah, dan dokumen pendukung.",fields:[
+  ["number","tinggi","Tinggi Badan (Cm)",0],["number","berat","Berat Badan (Kg)",0],["number","lingkar","Lingkar Kepala (Cm)",0],
+  ["radio","jarak_kategori","Jarak Tempat Tinggal ke Sekolah",1,["Kurang dari 1 km","Lebih dari 1 km"]],
+  ["number","jarak_km","Sebutkan (dalam kilometer)",0],["text","waktu_tempuh","Waktu Tempuh ke Sekolah (dalam jam : menit)",1],["number","saudara","Jumlah Saudara Kandung",1],
+  ["file","pas_foto","Pas Foto",1],["file","scan_kk","Scan Kartu Keluarga",1],["file","scan_akta","Scan Akta Kelahiran",1]
+ ]}
+];
+
+let current=0;
+const formData={};
+const fileData={};
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function drawSteps(){
+ document.getElementById("steps").innerHTML=sections.map((s,i)=>`<div class="step ${i===current?"active":i<current?"done":""}"><div class="dot">${i<current?"✓":i+1}</div><span>${s.title.replace("DATA ","")}</span></div>`).join("");
+ document.getElementById("bar").style.width=((current+1)/sections.length*100)+"%";
+}
+function fieldHtml(f){
+ const [type,key,label,required,opts]=f;
+ let input="";
+ if(type==="radio"||type==="check"){
+  input=`<div class="opts">${opts.map(v=>`<label class="opt"><input type="${type==="radio"?"radio":"checkbox"}" name="${key}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join("")}</div>`;
+ }else if(type==="file"){
+  input=`<div class="filebox"><input type="file" id="${key}" accept="image/*,.pdf" ${required?"required":""}><div class="filehint">Format foto atau PDF. Maksimal 8 MB per berkas.</div><div class="hint" id="${key}_name"></div></div>`;
+ }else if(type==="select"){
+  input=`<select id="${key}" name="${key}" ${required?"required":""}><option value="">-- Pilih ${esc(label)} --</option>${(opts||[]).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("")}</select>`;
+ }else{
+  const inputType=type==="tel"?"tel":type==="email"?"email":type==="number"?"number":type==="date"?"date":"text";
+  input=`<input type="${inputType}" id="${key}" name="${key}" ${required?"required":""} ${type==="number"?'step="any" min="0"':""} ${key==="nik"?'inputmode="numeric" maxlength="16"':""}>`;
+ }
+ return `<div class="field"><label class="title">${esc(label)} ${required?'<span class="req">*</span>':""}</label>${input}</div>`;
+}
+function render(){
+ const s=sections[current];
+ document.getElementById("sectionCard").innerHTML=`<div class="section-head"><div><h2>${s.title}</h2><div class="section-desc">${s.desc}</div></div><b style="color:#84919c;font-size:12px">Bagian ${current+1}/6</b></div>${s.fields.map(fieldHtml).join("")}`;
+ document.getElementById("prev").style.visibility=current===0?"hidden":"visible";
+ document.getElementById("next").textContent=current===sections.length-1?"Kirim Pendaftaran ✓":"Selanjutnya →";
+ s.fields.forEach(f=>{
+  const [type,key]=f;
+  if(type==="file")return;
+  const val=(formData[s.title]||{})[key];
+  if(val==null)return;
+  if(type==="radio"){
+   const el=[...document.querySelectorAll(`[name="${key}"]`)].find(x=>x.value===val);
+   if(el)el.checked=true;
+  }else if(type==="check"){
+   (Array.isArray(val)?val:[]).forEach(v=>{
+    const el=[...document.querySelectorAll(`[name="${key}"]`)].find(x=>x.value===v);
+    if(el)el.checked=true;
+   });
+  }else{
+   const el=document.getElementById(key);
+   if(el)el.value=val;
+  }
+ });
+ s.fields.filter(f=>f[0]==="file").forEach(f=>{
+  const key=f[1];
+  if(fileData[key])document.getElementById(key+"_name").textContent="Terpilih: "+fileData[key].name;
+ });
+ drawSteps();
+}
+function collectCurrent(){
+ const s=sections[current],obj={};
+ s.fields.forEach(f=>{
+  const [type,key]=f;
+  if(type==="file")return;
+  if(type==="radio")obj[key]=document.querySelector(`[name="${key}"]:checked`)?.value||"";
+  else if(type==="check")obj[key]=[...document.querySelectorAll(`[name="${key}"]:checked`)].map(x=>x.value);
+  else obj[key]=document.getElementById(key)?.value||"";
+ });
+ formData[s.title]=obj;
+}
+function showError(msg){
+ const e=document.getElementById("error");
+ e.textContent=msg;e.style.display="block";
+ window.scrollTo({top:document.querySelector(".wrap").offsetTop,behavior:"smooth"});
+}
+function validateCurrent(){
+ const s=sections[current];collectCurrent();
+ for(const f of s.fields){
+  const [type,key,label,required]=f;
+  if(!required)continue;
+  let val;
+  if(type==="radio")val=document.querySelector(`[name="${key}"]:checked`)?.value;
+  else if(type==="check")val=[...document.querySelectorAll(`[name="${key}"]:checked`)].length;
+  else if(type==="file")val=fileData[key];
+  else val=document.getElementById(key)?.value.trim();
+  if(!val||val.length===0){showError("Mohon lengkapi: "+label);return false;}
+ }
+ return true;
+}
+document.getElementById("sectionCard").addEventListener("input", schedulePSBDraftSave);
+document.getElementById("sectionCard").addEventListener("change",e=>{
+ const el=e.target;
+ if(el.type==="file"){
+  const f=el.files[0];if(!f)return;
+  if(f.size>8*1024*1024){el.value="";showError("Ukuran berkas maksimal 8 MB.");return;}
+  fileData[el.id]=f;
+  document.getElementById(el.id+"_name").textContent="Terpilih: "+f.name;
+ }
+});
+document.getElementById("prev").onclick=()=>{
+ collectCurrent();savePSBDraft();current--;render();document.getElementById("error").style.display="none";
+};
+document.getElementById("next").onclick=async()=>{
+ document.getElementById("error").style.display="none";
+ if(!validateCurrent())return;
+ if(current<sections.length-1){savePSBDraft();current++;render();window.scrollTo({top:0,behavior:"smooth"});return;}
+ await sendData();
+};
+function toBase64(file){
+ return new Promise((resolve,reject)=>{
+  const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(file);
+ });
+}
+async function sendData(){
+ const btn=document.getElementById("next");btn.disabled=true;btn.textContent="Mengirim data…";
+ try{
+  const files=[];
+  for(const key of ["pas_foto","scan_kk","scan_akta"]){
+   const f=fileData[key];
+   if(f) files.push({name:f.name,mimeType:f.type||"application/octet-stream",data:await toBase64(f)});
+  }
+  const response=await fetch(SUPABASE_URL+"/functions/v1/ppdb-api",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},
+   body:JSON.stringify({data:formData,files})
+  });
+  const res=await response.json();
+  if(!response.ok||!res.ok) throw new Error(res.error||"Pendaftaran gagal dikirim.");
+  document.getElementById("psbForm").style.display="none";
+  document.querySelector(".intro").style.display="none";
+  document.getElementById("successText").textContent=res.message||"Pendaftaran berhasil disimpan.";
+  clearPSBDraft();
+  document.getElementById("receipt").innerHTML="<b>Nomor Pendaftaran</b><br><span style='font-size:20px;color:#176b87;font-weight:800'>"+esc(res.registrationId)+"</span>";
+  document.getElementById("success").style.display="block";window.scrollTo({top:0,behavior:"smooth"});
+ }catch(err){
+  btn.disabled=false;btn.textContent="Kirim Pendaftaran ✓";showError("Pengiriman gagal: "+(err.message||err));
+ }
+}
+// PENYIMPANAN OTOMATIS DRAF FORMULIR (maksimal 30 hari) pada perangkat/browser ini.
+const PSB_DRAFT_KEY = "SIT_QUWDAH_PSB_DRAFT_V1";
+const PSB_DRAFT_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+let draftSaveTimer = null;
+
+function savePSBDraft(){
+  try{
+    collectCurrent();
+    const draft = {
+      savedAt: Date.now(),
+      current: current,
+      formData: formData
+    };
+    localStorage.setItem(PSB_DRAFT_KEY, JSON.stringify(draft));
+    const notice = document.getElementById("draftNotice");
+    if(notice) notice.textContent =
+      "Draf tersimpan otomatis di perangkat ini. Masa penyimpanan maksimal 30 hari sejak perubahan terakhir. Dokumen unggahan perlu dipilih kembali jika halaman dibuka ulang.";
+  }catch(error){
+    console.warn("Draf tidak dapat disimpan di penyimpanan browser:", error);
+  }
+}
+
+function schedulePSBDraftSave(){
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(savePSBDraft, 350);
+}
+
+function restorePSBDraft(){
+  try{
+    const raw = localStorage.getItem(PSB_DRAFT_KEY);
+    if(!raw) return false;
+
+    const draft = JSON.parse(raw);
+    if(!draft.savedAt || Date.now() - draft.savedAt > PSB_DRAFT_MAX_AGE){
+      localStorage.removeItem(PSB_DRAFT_KEY);
+      return false;
+    }
+
+    if(draft.formData && typeof draft.formData === "object"){
+      Object.assign(formData, draft.formData);
+    }
+    if(Number.isInteger(draft.current) &&
+       draft.current >= 0 && draft.current < sections.length){
+      current = draft.current;
+    }
+
+    const notice = document.getElementById("draftNotice");
+    if(notice) notice.textContent =
+      "Draf sebelumnya berhasil dipulihkan. Isian tersimpan di perangkat ini dan akan dihapus otomatis setelah 30 hari tanpa perubahan. Dokumen unggahan perlu dipilih kembali.";
+    return true;
+  }catch(error){
+    console.warn("Draf lama tidak dapat dipulihkan:", error);
+    localStorage.removeItem(PSB_DRAFT_KEY);
+    return false;
+  }
+}
+
+function clearPSBDraft(){
+  try{ localStorage.removeItem(PSB_DRAFT_KEY); }
+  catch(error){ console.warn("Draf tidak dapat dihapus:", error); }
+}
+
+function bukaAdmin(){window.location.href="./admin.html";}
+
+restorePSBDraft();
+render();
+</script>
 </body>
 </html>
