@@ -37,12 +37,13 @@ Deno.serve(async (req) => {
     const registrationId = "PSB-" + new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0,14)
       + "-" + crypto.getRandomValues(new Uint16Array(1))[0].toString().padStart(5,"0");
 
-    // Upload berkas ke Google Drive melalui service account; kredensial hanya berada di Edge Function secrets.
+    // Upload berkas ke Google Drive menggunakan OAuth akun arsipadm.qudwah@gmail.com.
     const driveLinks: Array<{name:string; id:string; url:string}> = [];
     if (files.length) {
       const folderId = Deno.env.get("GOOGLE_DRIVE_FOLDER_ID");
-      if (!folderId || !Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON")) {
-        return reply({ error: "Integrasi Google Drive belum dikonfigurasi oleh administrator." }, 503);
+      if (!folderId || !Deno.env.get("GOOGLE_CLIENT_ID") ||
+          !Deno.env.get("GOOGLE_CLIENT_SECRET") || !Deno.env.get("GOOGLE_REFRESH_TOKEN")) {
+        return reply({ error: "Integrasi Google Drive OAuth belum dikonfigurasi lengkap." }, 503);
       }
       const token = await getGoogleAccessToken();
       for (const file of files) {
@@ -84,28 +85,29 @@ Deno.serve(async (req) => {
 });
 
 async function getGoogleAccessToken(): Promise<string> {
-  const raw = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
-  if (!raw) throw new Error("Secret GOOGLE_SERVICE_ACCOUNT_JSON belum diatur.");
-  const account = JSON.parse(raw);
-  const now = Math.floor(Date.now() / 1000);
-  const enc = (v: unknown) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v))))
-    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const unsigned = enc({ alg: "RS256", typ: "JWT" }) + "." + enc({
-    iss: account.client_email, scope: "https://www.googleapis.com/auth/drive",
-    aud: account.token_uri || "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
-  });
-  const pem = String(account.private_key).replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
-  const binary = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("pkcs8", binary, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
-  const jwt = unsigned + "." + btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const tokenRes = await fetch(account.token_uri || "https://oauth2.googleapis.com/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }),
+  const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
+  const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
+  const refreshToken = Deno.env.get("GOOGLE_REFRESH_TOKEN");
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error("Secret Google OAuth belum lengkap. Periksa GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, dan GOOGLE_REFRESH_TOKEN.");
+  }
+
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
   });
   const tokenData = await tokenRes.json();
-  if (!tokenRes.ok) throw new Error("Autentikasi Google Drive gagal: " + (tokenData.error_description || tokenData.error));
-  return tokenData.access_token;
+  if (!tokenRes.ok || !tokenData.access_token) {
+    throw new Error("Autentikasi Google Drive OAuth gagal: " +
+      (tokenData.error_description || tokenData.error || tokenRes.status));
+  }
+  return tokenData.access_token as string;
 }
 
 function reply(value: unknown, status = 200) {
