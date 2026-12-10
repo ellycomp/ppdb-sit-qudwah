@@ -76,19 +76,4 @@ for all to authenticated
 using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'))
 with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'));
 
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('ppdb-documents','ppdb-documents',false,8388608,array['image/jpeg','image/png','image/webp','application/pdf'])
-on conflict (id) do update set public = false, file_size_limit = 8388608,
-allowed_mime_types = array['image/jpeg','image/png','image/webp','application/pdf'];
-
-drop policy if exists "Public upload PPDB documents" on storage.objects;
-create policy "Public upload PPDB documents" on storage.objects
-for insert to anon, authenticated
-with check (bucket_id = 'ppdb-documents');
-
-drop policy if exists "Admins read PPDB documents" on storage.objects;
-create policy "Admins read PPDB documents" on storage.objects
-for select to authenticated
-using (bucket_id = 'ppdb-documents' and exists (
-  select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'
-));
+-- Dokumen disimpan di Google Drive melalui Edge Function, bukan Supabase Storage.
