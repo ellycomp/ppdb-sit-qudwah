@@ -142,7 +142,7 @@ async function deleteReceipt(paymentId){
   if(data?.error)throw new Error(data.error);
   message("paymentMessage",data?.message||"Kwitansi berhasil dihapus.","ok");
   await loadPaymentHistory();
- }catch(err){message("paymentMessage",err.message||"Gagal menghapus kwitansi.","error");}
+ }catch(err){let detail=err.message||"Gagal menghapus kwitansi.";try{if(err.context){const body=await err.context.json();detail=body.error||body.message||JSON.stringify(body);}}catch(_){ }message("paymentMessage",detail,"error");}
 }
 function paymentNumbers(){
  const bill=Number($("payBill").value||0),pct=Number($("payDiscount").value||0);
