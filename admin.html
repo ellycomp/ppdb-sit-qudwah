@@ -156,9 +156,30 @@ function shareReceiptWhatsApp(paymentId){
   row.url_pdf ? "PDF kwitansi: "+row.url_pdf : "PDF kwitansi belum tersedia sebagai tautan. Silakan lampirkan file PDF secara manual.",
   "Terima kasih.\nSIT Qudwah"
  ].join("\n");
- // Buka chat langsung ke nomor wali yang tercatat pada formulir pendaftaran.
- // Android akan menawarkan aplikasi WhatsApp yang tersedia jika belum ada aplikasi default.
- window.location.href="https://wa.me/"+phone+"?text="+encodeURIComponent(lines);
+ showWhatsAppChooser(phone,lines);
+}
+function showWhatsAppChooser(phone,text){
+ let modal=document.getElementById("waAppChooser");
+ if(!modal){
+  modal=document.createElement("div");modal.id="waAppChooser";
+  modal.style.cssText="position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px";
+  modal.innerHTML='<div style="background:#fff;width:min(390px,100%);border-radius:18px;padding:22px;box-shadow:0 15px 50px #0003"><h3 style="margin:0 0 8px;color:#173c30;font-size:20px">Pilih aplikasi pengirim</h3><p style="margin:0 0 16px;color:#71877d;font-size:13px">Nomor tujuan: <b id="waTargetNumber"></b></p><div style="display:grid;gap:10px"><button type="button" id="waPrimaryBtn" style="background:#e8f0ea;color:#075c3b;text-align:left">WhatsApp</button><button type="button" id="waCloneBtn" style="background:#e8f0ea;color:#075c3b;text-align:left">WhatsApp Ganda</button><button type="button" id="waBusinessBtn" style="background:#e8f0ea;color:#075c3b;text-align:left">WhatsApp Business</button></div><button type="button" id="waCancelBtn" style="display:block;margin:14px auto 0;background:transparent;color:#3567b7">BATAL</button><p style="font-size:11px;color:#71877d;margin:12px 0 0">Jika pilihan WhatsApp ganda tidak terbuka langsung, Android mungkin menampilkan pemilih akun/aplikasi.</p></div>';
+  document.body.appendChild(modal);
+ }
+ document.getElementById("waTargetNumber").textContent="+"+phone;
+ const go=(kind)=>{
+  modal.remove();
+  const q="phone="+encodeURIComponent(phone)+"&text="+encodeURIComponent(text);
+  let url;
+  if(kind==="business")url="intent://send?"+q+"#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end";
+  else if(kind==="primary")url="intent://send?"+q+"#Intent;scheme=whatsapp;package=com.whatsapp;end";
+  else url="https://wa.me/"+phone+"?text="+encodeURIComponent(text);
+  window.location.href=url;
+ };
+ document.getElementById("waPrimaryBtn").onclick=()=>go("primary");
+ document.getElementById("waCloneBtn").onclick=()=>go("clone");
+ document.getElementById("waBusinessBtn").onclick=()=>go("business");
+ document.getElementById("waCancelBtn").onclick=()=>modal.remove();
 }
 async function deleteReceipt(paymentId){
  const row=selectedPayments.find(x=>x.id===paymentId);
