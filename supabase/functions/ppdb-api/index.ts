@@ -18,6 +18,9 @@ Deno.serve(async (req) => {
     if (body?.action === "delete_receipt") {
       return await deleteReceipt(body, req);
     }
+    if (body?.action === "get_receipt_pdf") {
+      return await getReceiptPdf(body, req);
+    }
     const data = body?.data ?? {};
     const student = data["DATA CALON SISWA"] ?? {};
     const name = String(student.nama ?? "").trim();
@@ -180,6 +183,38 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
   return reply({ ok: true, payment: saved, fileUrl: row.url_pdf });
 }
 
+
+async function getReceiptPdf(body: any, req: Request): Promise<Response> {
+  const authHeader = req.headers.get("Authorization") || "";
+  const jwt = authHeader.replace(/^Bearer\\s+/i, "");
+  if (!jwt) return reply({ error: "Sesi administrator tidak ditemukan." }, 401);
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await supabase.auth.getUser(jwt);
+  if (userError || !userData.user) return reply({ error: "Sesi login tidak valid." }, 401);
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
+  if (profile?.role !== "admin") return reply({ error: "Akses administrator ditolak." }, 403);
+
+  const paymentId = String(body?.payment_id || "");
+  if (!paymentId) return reply({ error: "ID kwitansi tidak ditemukan." }, 400);
+  const { data: payment, error } = await supabase.from("pembayaran")
+    .select("url_pdf,nomor_kwitansi").eq("id", paymentId).single();
+  if (error || !payment) return reply({ error: "Data kwitansi tidak ditemukan." }, 404);
+  const match = String(payment.url_pdf || "").match(/(?:\\/file\\/d\\/|[?&]id=)([^/?&]+)/);
+  if (!match?.[1]) return reply({ error: "File PDF kwitansi belum tersimpan di Google Drive." }, 404);
+
+  const token = await getGoogleAccessToken();
+  const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(match[1]) + "?alt=media", {
+    headers: { Authorization: "Bearer " + token },
+  });
+  if (!response.ok) throw new Error("Gagal mengambil PDF dari Google Drive: " + await response.text());
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > 7 * 1024 * 1024) return reply({ error: "Ukuran PDF terlalu besar untuk dibagikan langsung melalui perangkat." }, 413);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+  return reply({ ok: true, fileName: String(payment.nomor_kwitansi || "kwitansi") + ".pdf", pdfBase64: btoa(binary) });
+}
 
 async function deleteReceipt(body: any, req: Request): Promise<Response> {
   const authHeader = req.headers.get("Authorization") || "";
