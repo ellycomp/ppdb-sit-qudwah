@@ -154,7 +154,7 @@ function fieldHtml(f){
 }
 function render(){
  const s=sections[current];
- document.getElementById("sectionCard").innerHTML=`<div class="section-head"><div><h2>${s.title}</h2><div class="section-desc">${s.desc}</div></div><b style="color:#84919c;font-size:12px">Bagian ${current+1}/6</b></div>${s.fields.map(fieldHtml).join("")}`;
+ document.getElementById("sectionCard").innerHTML=`<div class="section-head"><div><h2>${s.title}</h2><div class="section-desc">${s.desc}</div></div><b style="color:#84919c;font-size:12px">Bagian ${current+1}/${sections.length}</b></div>${s.fields.map(fieldHtml).join("")}`;
  document.getElementById("prev").style.visibility=current===0?"hidden":"visible";
  document.getElementById("next").textContent=current===sections.length-1?"Kirim Pendaftaran ✓":"Selanjutnya →";
  s.fields.forEach(f=>{
