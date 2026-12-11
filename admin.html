@@ -132,13 +132,25 @@ async function loadPaymentHistory(){
  updatePaymentSummary();
 }
 function paymentNumbers(){
- const bill=Number($("payBill").value||0),pct=Number($("payDiscount").value||0),amount=Number($("payAmount").value||0);
- const discount=Math.round(bill*pct/100),net=bill-discount,paid=currentSummary.paid||0,acc=paid+amount,remaining=net-acc;
- return {bill,pct,discount,net,amount,paid,acc,remaining};
+ const bill=Number($("payBill").value||0),pct=Number($("payDiscount").value||0);
+ const discount=Math.round(bill*pct/100),net=Math.max(0,bill-discount),paid=currentSummary.paid||0;
+ const balance=Math.max(0,net-paid);
+ const amount=$("payType").value==="Lunas"?balance:Number($("payAmount").value||0);
+ const acc=paid+amount,remaining=Math.max(0,net-acc);
+ return {bill,pct,discount,net,amount,paid,acc,remaining,balance,overpaid:paid>net};
+}
+function syncPaymentAmount(){
+ const isFull=$("payType").value==="Lunas";
+ $("payAmount").readOnly=isFull;
+ if(isFull)$("payAmount").value=String(paymentNumbers().balance);
+ updatePaymentSummary();
 }
 function updatePaymentSummary(){
- const v=paymentNumbers();
- $("paymentSummary").innerHTML='<div class="data-grid"><div><b>Tagihan awal</b><br>'+money(v.bill)+'</div><div><b>Potongan ('+v.pct+'%)</b><br>'+money(v.discount)+'</div><div><b>Tagihan bersih</b><br>'+money(v.net)+'</div><div><b>Pembayaran sebelumnya</b><br>'+money(v.paid)+'</div><div><b>Akumulasi setelah transaksi</b><br>'+money(v.acc)+'</div><div><b>Sisa tagihan</b><br>'+money(v.remaining)+'</div></div>';
+ const v=paymentNumbers(),btn=$("savePaymentBtn");
+ const invalid=v.bill<=0||v.pct<0||v.pct>100||v.amount<=0||v.amount>v.balance||v.overpaid||v.balance<=0;
+ btn.disabled=invalid;
+ const status=v.overpaid?"Pembayaran sebelumnya melebihi tagihan. Periksa riwayat pembayaran.":v.balance<=0?"Tagihan sudah lunas. Tidak ada pembayaran yang perlu disimpan.":v.amount>v.balance?"Nominal pembayaran melebihi sisa tagihan.":"";
+ $("paymentSummary").innerHTML='<div class="data-grid"><div><b>Tagihan awal</b><br>'+money(v.bill)+'</div><div><b>Potongan ('+v.pct+'%)</b><br>'+money(v.discount)+'</div><div><b>Tagihan bersih</b><br>'+money(v.net)+'</div><div><b>Pembayaran sebelumnya</b><br>'+money(v.paid)+'</div><div><b>Akumulasi setelah transaksi</b><br>'+money(v.acc)+'</div><div><b>Sisa tagihan</b><br>'+money(v.remaining)+'</div></div>'+(status?'<p class="message error">'+esc(status)+'</p>':"");
 }
 async function savePayment(){
  const btn=$("savePaymentBtn");btn.disabled=true;message("paymentMessage","Memvalidasi dan menyimpan pembayaran…");
@@ -147,7 +159,8 @@ async function savePayment(){
   const v=paymentNumbers(),type=$("payType").value;
   if(v.bill<=0||v.amount<=0)throw new Error("Tagihan dan nominal pembayaran harus lebih dari nol.");
   if(v.pct<0||v.pct>100)throw new Error("Diskon harus antara 0 sampai 100 persen.");
-  if(v.remaining<0)throw new Error("Pembayaran melebihi sisa tagihan.");
+  if(v.overpaid||v.balance<=0)throw new Error("Tagihan sudah lunas atau riwayat pembayaran melebihi tagihan.");
+   if(v.amount>v.balance)throw new Error("Pembayaran melebihi sisa tagihan.");
   if(type==="Lunas"&&(v.paid>0||v.amount!==v.net))throw new Error("Pembayaran lunas harus satu kali dan sama dengan tagihan bersih.");
   if(type==="Angsuran"&&v.amount>v.net-v.paid)throw new Error("Nominal angsuran melebihi sisa tagihan.");
   const number="KW-PSB-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+Math.random().toString(36).slice(2,7).toUpperCase();
@@ -175,13 +188,15 @@ function numberWords(n){
  const words=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
  n=Math.floor(Number(n)||0);if(n<12)return words[n];if(n<20)return numberWords(n-10)+" belas";if(n<100)return numberWords(Math.floor(n/10))+" puluh "+numberWords(n%10);if(n<200)return "seratus "+numberWords(n-100);if(n<1000)return numberWords(Math.floor(n/100))+" ratus "+numberWords(n%100);if(n<2000)return "seribu "+numberWords(n-1000);if(n<1000000)return numberWords(Math.floor(n/1000))+" ribu "+numberWords(n%1000);if(n<1000000000)return numberWords(Math.floor(n/1000000))+" juta "+numberWords(n%1000000);return String(n);
 }
-["payBill","payDiscount","payAmount"].forEach(id=>$(id).addEventListener("input",updatePaymentSummary));
+["payBill","payDiscount"].forEach(id=>$(id).addEventListener("input",()=>{if($("payType").value==="Lunas")syncPaymentAmount();else updatePaymentSummary();}));
+$("payAmount").addEventListener("input",updatePaymentSummary);
 $("payStudent").addEventListener("change",async()=>{
  const s=registrations.find(x=>x.id===$("payStudent").value);
  if(s){const d=s.data||{};$("payPayer").value=(d["DATA AYAH KANDUNG"]||{}).nama||(d["DATA IBU KANDUNG"]||{}).nama||(d["DATA WALI"]||{}).nama||"";}
  await loadPaymentHistory();
+ if($("payType").value==="Lunas")syncPaymentAmount();
 });
-$("payType").addEventListener("change",()=>{$("installmentWrap").classList.toggle("hidden",$("payType").value==="Lunas");});
+$("payType").addEventListener("change",()=>{$("installmentWrap").classList.toggle("hidden",$("payType").value==="Lunas");syncPaymentAmount();});
 
 async function loadRegistrations(){
  message("listMessage","Memuat data pendaftaran…");
