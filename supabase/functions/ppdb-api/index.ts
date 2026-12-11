@@ -158,6 +158,9 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
     return reply({ error: "PDF yang diterima kosong atau bukan dokumen PDF yang valid (" + decodedPdf.length + " byte)." }, 400);
   }
   const bytes = Uint8Array.from(decodedPdf, c => c.charCodeAt(0));
+  if (bytes.length < 6000 || new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
+    return reply({ error: "PDF kwitansi kosong atau tidak valid. File tidak diunggah ke Google Drive." }, 400);
+  }
   const boundary = "receipt_" + crypto.randomUUID();
   const multipart = new Blob([
     "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
