@@ -22,7 +22,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.stat{background:#f5faf6;border:1px solid var(--line);border-radius:11px;padding:15px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;color:var(--green);margin-top:5px}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:750px}th,td{padding:12px 10px;border-bottom:1px solid #e8efe9;text-align:left;font-size:13px;vertical-align:top}th{background:#f4f8f4;color:var(--green)}
 .badge{display:inline-block;border-radius:20px;padding:5px 9px;background:#fff3d8;color:#946600;font-size:11px}.badge.accept{background:#e3f6eb;color:#16804a}.badge.reject{background:#fde8e8;color:#a52b2b}
-.action{display:flex;gap:6px;flex-wrap:wrap}.action button{padding:8px 10px;font-size:11px}.detail{background:#f7faf7;border:1px solid var(--line);border-radius:10px;padding:15px;margin-top:15px;overflow-wrap:anywhere}.detail pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5}.data-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.data-group{border:1px solid var(--line);border-radius:9px;padding:12px;background:#fff}.data-group h4{margin:0 0 9px;color:var(--green);font-size:13px}.data-row{font-size:12px;line-height:1.45;padding:5px 0;border-bottom:1px solid #edf2ed}.data-row b{display:block;color:var(--muted);font-size:11px}.action .edit{background:#087447}.action .delete{background:#b83b3b}
+.action{display:flex;gap:6px;flex-wrap:wrap}.action button{padding:8px 10px;font-size:11px}.detail{background:#f7faf7;border:1px solid var(--line);border-radius:10px;padding:15px;margin-top:15px;overflow-wrap:anywhere}.detail pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5}.data-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.data-group{border:1px solid var(--line);border-radius:9px;padding:12px;background:#fff}.data-group h4{margin:0 0 9px;color:var(--green);font-size:13px}.data-row{font-size:12px;line-height:1.45;padding:5px 0;border-bottom:1px solid #edf2ed}.data-row b{display:block;color:var(--muted);font-size:11px}.payment-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.action .edit{background:#087447}.action .delete{background:#b83b3b}
 @media(max-width:600px){.wrap{padding:14px 10px}.card{padding:16px}.stats{grid-template-columns:1fr 1fr}.head h1{font-size:17px}}
 </style>
 </head>
@@ -51,6 +51,32 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(
 <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nomor</th><th>Nama calon siswa</th><th>Unit</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="rows"><tr><td colspan="6">Belum ada data.</td></tr></tbody></table></div>
 <div id="detail" class="detail hidden"></div>
 </div>
+<div class="card">
+<div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Pembayaran & Kwitansi</h2><button class="secondary" onclick="openPayments()">BUKA MODUL PEMBAYARAN</button></div>
+<p class="muted">Catat angsuran atau pelunasan, hitung diskon, dan cetak kwitansi pembayaran.</p>
+</div>
+<section id="paymentPanel" class="hidden">
+<div class="card">
+<div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Buat Kwitansi Pembayaran</h2><button class="secondary" onclick="closePayments()">KEMBALI</button></div>
+<div class="data-grid">
+<div><label for="payStudent">Calon siswa</label><select id="payStudent"><option value="">Pilih calon siswa</option></select></div>
+<div><label for="payDate">Tanggal pembayaran</label><input id="payDate" type="date"></div>
+<div><label for="payPayer">Nama pembayar</label><input id="payPayer" placeholder="Nama orang tua/wali"></div>
+<div><label for="payPurpose">Keperluan pembayaran</label><input id="payPurpose" value="Biaya Pendaftaran / Pendidikan"></div>
+<div><label for="payType">Jenis pembayaran</label><select id="payType"><option value="Angsuran">Pembayaran Angsuran</option><option value="Lunas">Pembayaran Lunas</option></select></div>
+<div><label for="payBill">Total tagihan awal (Rp)</label><input id="payBill" type="number" min="1" step="1" placeholder="Contoh: 2500000"></div>
+<div><label for="payDiscount">Diskon (%)</label><input id="payDiscount" type="number" min="0" max="100" step="0.01" value="0"></div>
+<div><label for="payAmount">Dibayar sekarang (Rp)</label><input id="payAmount" type="number" min="1" step="1" placeholder="Nominal pembayaran"></div>
+<div id="installmentWrap"><label for="payInstallment">Cicilan ke-</label><input id="payInstallment" type="number" min="1" step="1" value="1"></div>
+<div><label for="payReceiver">Nama petugas penerima</label><input id="payReceiver" placeholder="Nama bendahara/petugas"></div>
+</div>
+<label for="payNote">Catatan</label><input id="payNote" placeholder="Catatan tambahan (opsional)">
+<div id="paymentSummary" class="detail" style="margin-top:14px">Pilih siswa dan isi tagihan untuk menghitung pembayaran.</div>
+<div class="toolbar" style="margin-top:14px"><button id="savePaymentBtn" onclick="savePayment()">SIMPAN PEMBAYARAN & BUAT KWITANSI</button></div>
+<div id="paymentMessage" class="message" role="status"></div>
+</div>
+<div class="card"><h2>Riwayat Pembayaran Siswa</h2><div id="paymentHistory" class="table-wrap muted">Pilih siswa untuk melihat riwayat.</div></div>
+</section>
 </section>
 </main>
 <script>
@@ -71,9 +97,92 @@ $("loginForm").addEventListener("submit",async e=>{
   if(!profile||profile.role!=="admin"){await db.auth.signOut();throw new Error("Akun ini belum memiliki hak akses administrator.");}
   $("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
   await loadRegistrations();
+ $("payDate").value=new Date().toISOString().slice(0,10);
  }catch(err){message("loginMessage",err.message||"Login gagal.","error");}
  finally{$("loginBtn").disabled=false;}
 });
+
+let selectedPayments=[];
+let currentSummary={paid:0,count:0};
+const money=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
+function openPayments(){
+ $("paymentPanel").classList.remove("hidden");
+ $("dashboard").querySelector(".stats").classList.add("hidden");
+ $("dashboard").querySelector(".card").classList.add("hidden");
+ populatePaymentStudents();
+}
+function closePayments(){
+ $("paymentPanel").classList.add("hidden");
+ $("dashboard").querySelector(".stats").classList.remove("hidden");
+ $("dashboard").querySelector(".card").classList.remove("hidden");
+}
+function populatePaymentStudents(){
+ const sel=$("payStudent"),old=sel.value;
+ sel.innerHTML='<option value="">Pilih calon siswa</option>'+registrations.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.nama_calon_siswa)+' — '+esc(s.nomor_pendaftaran)+'</option>').join("");
+ if(old)sel.value=old;
+}
+async function loadPaymentHistory(){
+ const id=$("payStudent").value;
+ if(!id){$("paymentHistory").textContent="Pilih siswa untuk melihat riwayat.";return;}
+ const {data:rows,error}=await db.from("pembayaran").select("*").eq("pendaftaran_id",id).order("created_at",{ascending:false});
+ if(error){$("paymentHistory").textContent="Gagal memuat riwayat: "+error.message;return;}
+ selectedPayments=rows||[];
+ currentSummary={paid:selectedPayments.reduce((s,r)=>s+Number(r.jumlah||0),0),count:selectedPayments.length};
+ $("paymentHistory").innerHTML=selectedPayments.length?'<table><thead><tr><th>Tanggal</th><th>No. Kwitansi</th><th>Jenis</th><th>Dibayar</th><th>Akumulasi</th><th>Sisa</th></tr></thead><tbody>'+selectedPayments.map(r=>'<tr><td>'+esc(r.tanggal_pembayaran||"—")+'</td><td>'+esc(r.nomor_kwitansi||"—")+'</td><td>'+esc(r.jenis_pembayaran)+'</td><td>'+money(r.jumlah)+'</td><td>'+money(r.akumulasi_dibayar)+'</td><td>'+money(r.sisa_tagihan)+'</td></tr>').join("")+'</tbody></table>':'Belum ada riwayat pembayaran.';
+ updatePaymentSummary();
+}
+function paymentNumbers(){
+ const bill=Number($("payBill").value||0),pct=Number($("payDiscount").value||0),amount=Number($("payAmount").value||0);
+ const discount=Math.round(bill*pct/100),net=bill-discount,paid=currentSummary.paid||0,acc=paid+amount,remaining=net-acc;
+ return {bill,pct,discount,net,amount,paid,acc,remaining};
+}
+function updatePaymentSummary(){
+ const v=paymentNumbers();
+ $("paymentSummary").innerHTML='<div class="data-grid"><div><b>Tagihan awal</b><br>'+money(v.bill)+'</div><div><b>Potongan ('+v.pct+'%)</b><br>'+money(v.discount)+'</div><div><b>Tagihan bersih</b><br>'+money(v.net)+'</div><div><b>Pembayaran sebelumnya</b><br>'+money(v.paid)+'</div><div><b>Akumulasi setelah transaksi</b><br>'+money(v.acc)+'</div><div><b>Sisa tagihan</b><br>'+money(v.remaining)+'</div></div>';
+}
+async function savePayment(){
+ const btn=$("savePaymentBtn");btn.disabled=true;message("paymentMessage","Memvalidasi dan menyimpan pembayaran…");
+ try{
+  const student=registrations.find(x=>x.id===$("payStudent").value);if(!student)throw new Error("Pilih calon siswa terlebih dahulu.");
+  const v=paymentNumbers(),type=$("payType").value;
+  if(v.bill<=0||v.amount<=0)throw new Error("Tagihan dan nominal pembayaran harus lebih dari nol.");
+  if(v.pct<0||v.pct>100)throw new Error("Diskon harus antara 0 sampai 100 persen.");
+  if(v.remaining<0)throw new Error("Pembayaran melebihi sisa tagihan.");
+  if(type==="Lunas"&&(v.paid>0||v.amount!==v.net))throw new Error("Pembayaran lunas harus satu kali dan sama dengan tagihan bersih.");
+  if(type==="Angsuran"&&v.amount>v.net-v.paid)throw new Error("Nominal angsuran melebihi sisa tagihan.");
+  const number="KW-PSB-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+Math.random().toString(36).slice(2,7).toUpperCase();
+  const payer=$("payPayer").value.trim()||student.data?.["DATA AYAH KANDUNG"]?.nama||student.data?.["DATA IBU KANDUNG"]?.nama||student.data?.["DATA WALI"]?.nama||"Orang tua / wali";
+  const payload={pendaftaran_id:student.id,nomor_kwitansi:number,jenis_pembayaran:type,jumlah:v.amount,diskon_persen:v.pct,keterangan:$("payNote").value.trim(),nama_pembayar:payer,tanggal_pembayaran:$("payDate").value,keperluan:$("payPurpose").value.trim(),tagihan_awal:v.bill,nominal_potongan:v.discount,tagihan_bersih:v.net,akumulasi_dibayar:v.acc,sisa_tagihan:v.remaining,cicilan_ke:type==="Angsuran"?Number($("payInstallment").value||1):0,unit_pendidikan:student.unit_pendidikan};
+  if(!payload.tanggal_pembayaran)throw new Error("Tanggal pembayaran wajib diisi.");
+  if(!payload.keperluan)throw new Error("Keperluan pembayaran wajib diisi.");
+  const {data:row,error}=await db.from("pembayaran").insert(payload).select("*").single();
+  if(error)throw error;
+  message("paymentMessage","Pembayaran tersimpan. Kwitansi siap dicetak.","ok");
+  printReceipt(student,row,{receiver:$("payReceiver").value.trim()});
+  await loadPaymentHistory();
+ }catch(err){message("paymentMessage",err.message||"Gagal menyimpan pembayaran.","error");}
+ finally{btn.disabled=false;}
+}
+function printReceipt(student,row,extra){
+ const details=student.data||{},father=details["DATA AYAH KANDUNG"]||{},mother=details["DATA IBU KANDUNG"]||{},guardian=details["DATA WALI"]||{};
+ const fmt=money,stamp=new Date(row.tanggal_pembayaran+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"});
+ const html='<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+esc(row.nomor_kwitansi)+'</title><style>body{font:14px Arial,sans-serif;color:#173c30;margin:25px}main{max-width:760px;margin:auto;border:1px solid #bbb;padding:28px}header{text-align:center;border-bottom:3px double #075c3b;padding-bottom:12px}h1{margin:0;color:#075c3b;font-size:22px}header p{margin:5px}.no{text-align:right;margin:15px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd}td:first-child{width:42%}.total{font-weight:bold;font-size:16px}.sign{display:flex;justify-content:space-between;margin-top:55px;text-align:center}.sign div{width:40%}.foot{text-align:center;font-size:11px;margin-top:35px}@media print{body{margin:0}main{border:0}}</style></head><body><main><header><h1>SEKOLAH ISLAM TERPADU QUdwah</h1><p>SUNGAI RENGIT</p><p>KWITANSI PEMBAYARAN PESERTA DIDIK BARU</p></header><div class="no">Nomor Kwitansi: <b>'+esc(row.nomor_kwitansi)+'</b></div><h2 style="text-align:center">KWITANSI</h2><table>'+[
+["Telah diterima dari",row.nama_pembayar],["Nama calon siswa",student.nama_calon_siswa],["Unit pendidikan",student.unit_pendidikan],["Nomor pendaftaran",student.nomor_pendaftaran],["Keperluan",row.keperluan],["Jenis pembayaran",row.jenis_pembayaran],["Tagihan awal",fmt(row.tagihan_awal)],["Diskon ("+row.diskon_persen+"%)",fmt(row.nominal_potongan)],["Tagihan setelah diskon",fmt(row.tagihan_bersih)],["Jumlah dibayarkan",fmt(row.jumlah)],["Akumulasi pembayaran",fmt(row.akumulasi_dibayar)],["Sisa tagihan",fmt(row.sisa_tagihan)],["Tanggal",stamp],["Cicilan ke",row.jenis_pembayaran==="Angsuran"?row.cicilan_ke:"—"]
+].map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join("")+'</table><p><b>Terbilang:</b> '+esc(numberWords(row.jumlah))+' rupiah</p><p><b>Catatan:</b> '+esc(row.keterangan||"—")+'</p><div class="sign"><div>'+esc(row.nama_pembayar)+'<br><br><br>Orang Tua / Pembayar</div><div>Sungai Rengit, '+stamp+'<br>'+esc(extra.receiver||"Petugas Penerima")+'<br><br><br>Petugas Penerima</div></div><p class="foot">Kwitansi ini merupakan bukti penerimaan pembayaran setelah ditandatangani petugas.</p></main><script>window.onload=()=>window.print();<\/script></body></html>';
+ const w=window.open("","_blank");if(!w)throw new Error("Popup diblokir. Izinkan pop-up untuk mencetak kwitansi.");w.document.write(html);w.document.close();
+}
+function numberWords(n){
+ const words=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
+ n=Math.floor(Number(n)||0);if(n<12)return words[n];if(n<20)return numberWords(n-10)+" belas";if(n<100)return numberWords(Math.floor(n/10))+" puluh "+numberWords(n%10);if(n<200)return "seratus "+numberWords(n-100);if(n<1000)return numberWords(Math.floor(n/100))+" ratus "+numberWords(n%100);if(n<2000)return "seribu "+numberWords(n-1000);if(n<1000000)return numberWords(Math.floor(n/1000))+" ribu "+numberWords(n%1000);if(n<1000000000)return numberWords(Math.floor(n/1000000))+" juta "+numberWords(n%1000000);return String(n);
+}
+["payBill","payDiscount","payAmount"].forEach(id=>$(id).addEventListener("input",updatePaymentSummary));
+$("payStudent").addEventListener("change",async()=>{
+ const s=registrations.find(x=>x.id===$("payStudent").value);
+ if(s){const d=s.data||{};$("payPayer").value=(d["DATA AYAH KANDUNG"]||{}).nama||(d["DATA IBU KANDUNG"]||{}).nama||(d["DATA WALI"]||{}).nama||"";}
+ await loadPaymentHistory();
+});
+$("payType").addEventListener("change",()=>{$("installmentWrap").classList.toggle("hidden",$("payType").value==="Lunas");});
+
 async function loadRegistrations(){
  message("listMessage","Memuat data pendaftaran…");
  $("rows").innerHTML='<tr><td colspan="6">Memuat…</td></tr>';
