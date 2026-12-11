@@ -5,7 +5,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pendaftaran Siswa Baru | SIT Qudwah</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">\n<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--navy:#075c3b;--blue:#087447;--gold:#f28c28;--ink:#173c30;--muted:#71877d;--bg:#eef5f0;--line:#dce9df;--orange:#f28c28;--green-dark:#00452f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
@@ -42,7 +42,7 @@ button{border:0;border-radius:10px;padding:13px 21px;font-weight:700;font-size:1
 .admin-button{display:inline-block;padding:10px 20px;background:#075c3b;color:white;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:8px}
 @media(max-width:600px){.hero{padding:20px 15px 68px}.brand{font-size:17px}#schoolLogo{width:82px!important;height:82px!important}.wrap{padding:0 10px}.intro,.section{padding:20px;border-radius:14px}h1{font-size:23px}.section h2{font-size:18px}.nav button{padding:12px 15px}}
 </style>
-<script>const SUPABASE_URL="https://krctodqnijlmhochsvxm.supabase.co";const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";</script>
+<script>const SUPABASE_URL="https://krctodqnijlmhochsvxm.supabase.co";const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";\nconst db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);const EDIT_ID=new URLSearchParams(location.search).get("edit");</script>
 </head>
 <body>
 <header class="hero">
@@ -231,23 +231,24 @@ function toBase64(file){
 async function sendData(){
  const btn=document.getElementById("next");btn.disabled=true;btn.textContent="Mengirim data…";
  try{
-  const files=[];
-  for(const key of ["pas_foto","scan_kk","scan_akta"]){
-   const f=fileData[key];
-   if(f) files.push({name:f.name,mimeType:f.type||"application/octet-stream",data:await toBase64(f)});
+  let registrationId="";
+  if(EDIT_ID){
+   const {data:sessionData}=await db.auth.getSession();
+   if(!sessionData.session)throw new Error("Sesi administrator tidak ditemukan. Kembali ke panel admin, login, lalu tekan EDIT.");
+   const student=formData["DATA CALON SISWA"]||{};
+   const {data:updated,error}=await db.from("pendaftaran").update({nama_calon_siswa:student.nama||"Belum diisi",unit_pendidikan:student.unit||"SD IT Qudwah Sungai Rengit",data:formData,updated_at:new Date().toISOString()}).eq("id",EDIT_ID).select("nomor_pendaftaran").single();
+   if(error)throw error;registrationId=updated.nomor_pendaftaran;
+  }else{
+   const files=[];
+   for(const key of ["pas_foto","scan_kk","scan_akta"]){const file=fileData[key];if(file)files.push({name:file.name,mimeType:file.type||"application/octet-stream",data:await toBase64(file)});}
+   const response=await fetch(SUPABASE_URL+"/functions/v1/ppdb-api",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({data:formData,files})});
+   const res=await response.json();if(!response.ok||!res.ok)throw new Error(res.error||"Pendaftaran gagal dikirim.");registrationId=res.registrationId;
   }
-  const response=await fetch(SUPABASE_URL+"/functions/v1/ppdb-api",{
-   method:"POST",
-   headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY},
-   body:JSON.stringify({data:formData,files})
-  });
-  const res=await response.json();
-  if(!response.ok||!res.ok) throw new Error(res.error||"Pendaftaran gagal dikirim.");
   document.getElementById("psbForm").style.display="none";
   document.querySelector(".intro").style.display="none";
-  document.getElementById("successText").textContent=res.message||"Pendaftaran berhasil disimpan.";
+  document.getElementById("successText").textContent=EDIT_ID?"Perubahan data berhasil disimpan.":"Pendaftaran berhasil disimpan.";
   clearPSBDraft();
-  document.getElementById("receipt").innerHTML="<b>Nomor Pendaftaran</b><br><span style='font-size:20px;color:#176b87;font-weight:800'>"+esc(res.registrationId)+"</span>";
+  document.getElementById("receipt").innerHTML="<b>Nomor Pendaftaran</b><br><span style='font-size:20px;color:#176b87;font-weight:800'>"+esc(registrationId)+"</span>";
   document.getElementById("success").style.display="block";window.scrollTo({top:0,behavior:"smooth"});
  }catch(err){
   btn.disabled=false;btn.textContent="Kirim Pendaftaran ✓";showError("Pengiriman gagal: "+(err.message||err));
