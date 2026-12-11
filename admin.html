@@ -350,29 +350,32 @@ async function createReceiptPdfDataUri(student,row,extra){
  document.body.appendChild(wrapper);
  try{
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const worker=html2pdf().set({
+  const options = {
    margin:0,
    image:{type:"jpeg",quality:0.98},
    html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,scrollX:0,scrollY:0},
    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}
-  }).from(content).toPdf();
-  const dataUri=await worker.outputPdf("datauristring");
-  if(!dataUri || typeof dataUri !== "string" || !dataUri.startsWith("data:")) {
-    throw new Error("PDF kwitansi gagal dibuat. Hasil dari pembuat PDF bukan Data URI.");
+  };
+  // Ambil hasil sebagai Blob terlebih dahulu agar tidak bergantung pada
+  // variasi format Data URI dari versi html2pdf.js.
+  const pdfBlob = await html2pdf().set(options).from(content).outputPdf("blob");
+  if (!(pdfBlob instanceof Blob) || pdfBlob.type !== "application/pdf" || pdfBlob.size < 6000) {
+    throw new Error("Pembuat PDF tidak menghasilkan berkas PDF yang valid. Ukuran: " + (pdfBlob?.size || 0) + " byte; tipe: " + (pdfBlob?.type || "tidak diketahui"));
   }
-  const commaIndex = dataUri.indexOf(",");
-  if (commaIndex < 0) throw new Error("Data PDF tidak memiliki pemisah Base64.");
-  const mimeHeader = dataUri.slice(0, commaIndex).toLowerCase();
-  if (!mimeHeader.startsWith("data:application/pdf") || !mimeHeader.includes(";base64")) {
-    throw new Error("Format hasil bukan PDF Base64: " + mimeHeader);
+  const headerBytes = new Uint8Array(await pdfBlob.slice(0, 5).arrayBuffer());
+  const headerText = String.fromCharCode(...headerBytes);
+  if (headerText !== "%PDF-") {
+    throw new Error("Berkas hasil pembuat PDF tidak memiliki tanda pengenal PDF yang benar.");
   }
-  const encoded = dataUri.slice(commaIndex + 1).replace(/\\s/g, "");
-  if (!encoded || encoded.length < 1000) throw new Error("Data PDF kosong atau terlalu kecil.");
-  const pdfHeader = atob(encoded.slice(0, 32));
-  if (!pdfHeader.startsWith("%PDF-")) throw new Error("Hasil konversi tidak memiliki header PDF yang valid.");
-  if(encoded.length<8000)throw new Error("PDF yang dihasilkan kosong atau terlalu kecil. Kwitansi tidak diunggah.");
-  const head=atob(encoded.slice(0,24));
-  if(!head.startsWith("%PDF-"))throw new Error("Berkas hasil bukan PDF yang valid. Kwitansi tidak diunggah.");
+  const dataUri = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Gagal mengubah PDF menjadi Base64."));
+    reader.readAsDataURL(pdfBlob);
+  });
+  if (!dataUri.startsWith("data:application/pdf;base64,")) {
+    throw new Error("PDF sudah dibuat, tetapi konversi Base64 tidak sesuai format.");
+  }
   return dataUri;
  }finally{wrapper.remove();}
 }
