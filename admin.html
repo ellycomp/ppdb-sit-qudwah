@@ -93,7 +93,7 @@ function renderRows(){
  $("rows").innerHTML=filtered.map(x=>{
   const status=x.status||"Menunggu Verifikasi",cls=status==="Diterima"?"accept":status==="Ditolak"?"reject":"";
   const date=x.created_at?new Date(x.created_at).toLocaleString("id-ID"):"—";
-  return '<tr><td>'+esc(date)+'</td><td>'+esc(x.nomor_pendaftaran)+'</td><td><b>'+esc(x.nama_calon_siswa)+'</b></td><td>'+esc(x.unit_pendidikan)+'</td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td><div class="action"><button class="secondary" onclick="showDetail(\''+x.id+'\')">DETAIL</button><button onclick="changeStatus(\''+x.id+'\')">UBAH STATUS</button></div></td></tr>';
+  return '<tr><td>'+esc(date)+'</td><td>'+esc(x.nomor_pendaftaran)+'</td><td><b>'+esc(x.nama_calon_siswa)+'</b></td><td>'+esc(x.unit_pendidikan)+'</td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td><div class="action"><button class="secondary" onclick="showDetail(\''+x.id+'\')">DETAIL</button><button onclick="changeStatus(\''+x.id+'\')">UBAH STATUS</button><button class="edit" onclick="editRegistration(' + "'"+x.id+"'" + ')">EDIT</button><button class="delete" onclick="deleteRegistration(' + "'"+x.id+"'" + ')">HAPUS</button></div></td></tr>';
  }).join("");
 }
 $("search").addEventListener("input",renderRows);
