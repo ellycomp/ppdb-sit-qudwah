@@ -202,7 +202,7 @@ async function deleteReceipt(body: any, req: Request): Promise<Response> {
   if (findError || !payment) return reply({ error: "Kwitansi tidak ditemukan." }, 404);
 
   // Hapus berkas PDF dari Drive bila kwitansi memiliki tautan file.
-  const driveMatch = String(payment.url_pdf || "").match(/\\/d\\/file\\/d\\/([^/?]+)/);
+  const driveMatch = String(payment.url_pdf || "").match(/\\/file\\/d\\/([^/?]+)/);
   if (driveMatch?.[1]) {
     const token = await getGoogleAccessToken();
     const driveDelete = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveMatch[1]), {
