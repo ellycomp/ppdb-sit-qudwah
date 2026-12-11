@@ -274,6 +274,7 @@ async function deleteReceipt(paymentId){
   await loadPaymentHistory();
  }catch(err){let detail=err.message||"Gagal menghapus kwitansi.";try{if(err.context){const body=await err.context.json();detail=body.error||body.message||JSON.stringify(body);}}catch(_){ }message("paymentMessage",detail,"error");}
 }
+function dummyParentSigner(student){return student?.data?.["PERSETUJUAN & TANDA TANGAN"]||{};}
 function paymentNumbers(){
  const bill=Number($("payBill").value||0),pct=Number($("payDiscount").value||0);
  const discount=Math.round(bill*pct/100),net=Math.max(0,bill-discount),paid=currentSummary.paid||0;
@@ -443,7 +444,7 @@ function numberWords(n){
 $("payAmount").addEventListener("input",updatePaymentSummary);
 $("payStudent").addEventListener("change",async()=>{
  const s=registrations.find(x=>x.id===$("payStudent").value);
- if(s){const d=s.data||{};$("payPayer").value=(d["DATA AYAH KANDUNG"]||{}).nama||(d["DATA IBU KANDUNG"]||{}).nama||(d["DATA WALI"]||{}).nama||"";}
+ if(s){const sign=dummyParentSigner(s);$("payPayer").value=sign.nama_penanda_tangan||"";}
  await loadPaymentHistory();
  if($("payType").value==="Lunas")syncPaymentAmount();
 });
