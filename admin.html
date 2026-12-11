@@ -162,11 +162,20 @@ function shareReceiptWhatsApp(paymentId){
 function showWhatsAppChooser(phone,text,paymentId){
  const modal=document.createElement("div");
  modal.style.cssText="position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px";
- modal.innerHTML='<div style="background:#fff;width:min(390px,100%);border-radius:18px;padding:22px;box-shadow:0 15px 50px #0003"><h3 style="margin:0 0 8px;color:#173c30;font-size:20px">Kirim kwitansi PDF</h3><p style="margin:0 0 12px;color:#71877d;font-size:13px">Nomor tujuan: <b>+'+phone+'</b></p><p id="waPdfStatus" style="font-size:13px;color:#71877d">Menyiapkan file PDF dari Google Drive…</p><button type="button" id="waSharePdfBtn" disabled style="width:100%;margin-top:8px">PILIH WHATSAPP & KIRIM PDF</button><button type="button" id="waCancelPdfBtn" style="display:block;margin:14px auto 0;background:transparent;color:#3567b7">BATAL</button><p style="font-size:11px;color:#71877d;margin:10px 0 0">Android akan menampilkan aplikasi yang mendukung pengiriman PDF, termasuk WhatsApp atau WA Business jika tersedia.</p></div>';
+ modal.innerHTML='<div style="background:#fff;width:min(410px,100%);border-radius:18px;padding:22px;box-shadow:0 15px 50px #0003"><h3 style="margin:0 0 8px;color:#173c30;font-size:20px">Pilih cara mengirim kwitansi</h3><p style="margin:0 0 12px;color:#71877d;font-size:13px">Nomor wali terdaftar: <b>+'+phone+'</b></p><p id="waPdfStatus" style="font-size:13px;color:#71877d">Mengambil PDF kwitansi dari Google Drive…</p><div style="display:grid;gap:9px"><button type="button" id="waNormalBtn">WhatsApp — buka chat wali</button><button type="button" id="waBusinessBtn">WhatsApp Business — buka chat wali</button><button type="button" id="waAttachBtn" disabled>📎 BAGIKAN PDF + TEKS</button></div><button type="button" id="waCancelPdfBtn" style="display:block;margin:14px auto 0;background:transparent;color:#3567b7">BATAL</button><p style="font-size:11px;color:#71877d;margin:10px 0 0">Dua tombol WhatsApp membuka chat dengan nomor wali dan teks. Tombol Bagikan PDF membuka pemilih Android untuk melampirkan file; pilih WhatsApp/Business lalu pilih penerima.</p></div>';
  document.body.appendChild(modal);
- const status=modal.querySelector("#waPdfStatus"),shareBtn=modal.querySelector("#waSharePdfBtn");
+ const status=modal.querySelector("#waPdfStatus"),attachBtn=modal.querySelector("#waAttachBtn");
  let pdfFile=null,closed=false;
  modal.querySelector("#waCancelPdfBtn").onclick=()=>{closed=true;modal.remove();};
+ const openChat=(pkg)=>{
+  const q="phone="+encodeURIComponent(phone)+"&text="+encodeURIComponent(text);
+  const url=pkg
+   ?"intent://send?"+q+"#Intent;scheme=whatsapp;package="+pkg+";end"
+   :"https://wa.me/"+phone+"?text="+encodeURIComponent(text);
+  modal.remove();window.location.href=url;
+ };
+ modal.querySelector("#waNormalBtn").onclick=()=>openChat("com.whatsapp");
+ modal.querySelector("#waBusinessBtn").onclick=()=>openChat("com.whatsapp.w4b");
  (async()=>{
   try{
    const {data:sessionData,error:sessionError}=await db.auth.getSession();
@@ -182,26 +191,21 @@ function showWhatsAppChooser(phone,text,paymentId){
    const binary=atob(data.pdfBase64),bytes=new Uint8Array(binary.length);
    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
    pdfFile=new File([bytes],data.fileName||"kwitansi.pdf",{type:"application/pdf"});
-   if(!closed){status.textContent="PDF siap dilampirkan. Tekan tombol di bawah untuk memilih WhatsApp.";shareBtn.disabled=false;}
+   if(!closed){status.textContent="PDF berhasil diambil dan siap dilampirkan.";attachBtn.disabled=false;}
   }catch(err){
-   if(!closed)status.textContent="PDF belum dapat diambil: "+(err.message||err)+". Anda masih dapat mengirim teks dan tautan PDF.";
-   if(!closed){shareBtn.textContent="KIRIM TEKS & TAUTAN PDF";shareBtn.disabled=false;}
+   if(!closed)status.textContent="PDF belum bisa diambil: "+(err.message||err)+". Pastikan kwitansi ini dibuat setelah fitur PDF Google Drive aktif.";
   }
  })();
- shareBtn.onclick=async()=>{
+ attachBtn.onclick=async()=>{
   try{
-   if(pdfFile&&navigator.canShare&&navigator.canShare({files:[pdfFile]})){
-    await navigator.share({title:"Kwitansi Pembayaran SIT Qudwah",text:text,files:[pdfFile]});
-    message("paymentMessage","Menu berbagi terbuka. Pilih WhatsApp/WA Business dan percakapan wali siswa.","ok");
-   }else if(pdfFile&&navigator.share){
-    await navigator.share({title:"Kwitansi Pembayaran SIT Qudwah",text:text});
-    message("paymentMessage","Perangkat tidak mendukung lampiran PDF melalui menu berbagi. Teks dan tautan PDF dibagikan.","");
-   }else{
-    window.location.href="https://wa.me/"+phone+"?text="+encodeURIComponent(text);
-   }
+   if(!pdfFile)throw new Error("File PDF belum tersedia.");
+   if(!navigator.share||!navigator.canShare||!navigator.canShare({files:[pdfFile]}))
+    throw new Error("Browser/perangkat ini tidak mendukung berbagi file PDF. Coba Chrome versi terbaru.");
+   await navigator.share({title:"Kwitansi Pembayaran SIT Qudwah",text:text,files:[pdfFile]});
+   message("paymentMessage","Menu berbagi Android dibuka. Pilih WhatsApp atau WhatsApp Business, kemudian pilih penerima wali siswa.","ok");
    modal.remove();
   }catch(err){
-   if(err?.name!=="AbortError")message("paymentMessage","Gagal membuka menu berbagi: "+(err.message||err),"error");
+   if(err?.name!=="AbortError")message("paymentMessage","PDF belum berhasil dibagikan: "+(err.message||err),"error");
   }
  };
 }
