@@ -234,7 +234,7 @@ function initParentSignaturePad(){
  };
  canvas.onpointerup=stop;canvas.onpointercancel=stop;canvas.onlostpointercapture=stop;
  document.getElementById("saveSignature").onclick=()=>{
-  if(markSaved())showError("");
+  if(markSaved()){const err=document.getElementById("error");err.style.display="none";err.textContent="";}
  };
  document.getElementById("clearSignature").onclick=()=>{
   ctx.clearRect(0,0,width,height);ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);
