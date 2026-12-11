@@ -119,7 +119,8 @@ const sections = [
   ["number","jarak_km","Sebutkan (dalam kilometer)",0],["text","waktu_tempuh","Waktu Tempuh ke Sekolah (dalam jam : menit)",1],["number","saudara","Jumlah Saudara Kandung",1],
   ["file","pas_foto","Pas Foto",1],["file","scan_kk","Scan Kartu Keluarga",1],["file","scan_akta","Scan Akta Kelahiran",1]
  ]},
- {title:"PERSETUJUAN & TANDA TANGAN",desc:"Baca pernyataan berikut, lalu orang tua/wali membubuhkan tanda tangan langsung pada layar.",fields:[
+ {title:"PERSETUJUAN & TANDA TANGAN",desc:"Pilih pihak yang menandatangani, lalu bubuhkan tanda tangan langsung pada layar. Tanda tangan ini digunakan pada setiap kwitansi pembayaran.",fields:[
+  ["select","penanda_tangan","Yang Bertanda Tangan",1,["Ayah","Ibu","Wali"]],
   ["signature","tanda_tangan_orang_tua","Tanda Tangan Orang Tua / Wali",1]
  ]}
 ];
@@ -143,7 +144,7 @@ function fieldHtml(f){
  }else if(type==="file"){
   input=`<div class="filebox"><input type="file" id="${key}" accept="image/*,.pdf" ${required?"required":""}><div class="filehint">Format foto atau PDF. Maksimal 8 MB per berkas.</div><div class="hint" id="${key}_name"></div></div>`;
  }else if(type==="signature"){
-  input=`<div class="signature-box"><canvas id="parentSignature" aria-label="Area tanda tangan orang tua"></canvas><div class="signature-actions"><button type="button" class="btn-secondary" id="clearSignature">Hapus Tanda Tangan</button><span class="signature-hint">Gunakan jari, stylus, atau mouse untuk tanda tangan.</span></div></div>`;
+  input=`<div class="signature-box"><canvas id="parentSignature" aria-label="Area tanda tangan orang tua"></canvas><div class="signature-actions"><button type="button" class="btn-secondary" id="saveSignature">Simpan Tanda Tangan</button><button type="button" class="btn-secondary" id="clearSignature">Hapus Tanda Tangan</button><span class="signature-hint" id="signatureStatus">Gunakan jari, stylus, atau mouse untuk tanda tangan.</span></div></div>`;
  }else if(type==="select"){
   input=`<select id="${key}" name="${key}" ${required?"required":""}><option value="">-- Pilih ${esc(label)} --</option>${(opts||[]).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("")}</select>`;
  }else{
@@ -186,7 +187,8 @@ function initParentSignaturePad(){
  const canvas=document.getElementById("parentSignature");
  if(!canvas)return;
  const ctx=canvas.getContext("2d");
- const saved=(formData["PERSETUJUAN & TANDA TANGAN"]||{}).tanda_tangan_orang_tua||"";
+ const section=formData["PERSETUJUAN & TANDA TANGAN"]||{};
+ const saved=section.tanda_tangan_orang_tua||"";
  const ratio=Math.max(window.devicePixelRatio||1,1);
  const width=Math.max(280,canvas.clientWidth||canvas.parentElement.clientWidth||600);
  const height=190;
@@ -194,96 +196,97 @@ function initParentSignaturePad(){
  canvas.height=Math.round(height*ratio);
  canvas.style.height=height+"px";
  ctx.setTransform(ratio,0,0,ratio,0,0);
- ctx.fillStyle="#ffffff";
- ctx.fillRect(0,0,width,height);
- ctx.strokeStyle="#173c30";
- ctx.lineWidth=2.8;
- ctx.lineCap="round";
- ctx.lineJoin="round";
-
- let hasInk=!!saved;
- let drawing=false;
- let lastPoint=null;
-
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);
+ ctx.strokeStyle="#173c30";ctx.lineWidth=2.8;ctx.lineCap="round";ctx.lineJoin="round";
+ let hasInk=false,drawing=false,lastPoint=null;
+ const status=document.getElementById("signatureStatus");
+ const markSaved=()=>{
+  if(!hasInk)return false;
+  const role=document.getElementById("penanda_tangan")?.value||"";
+  if(!role){showError("Pilih Ayah, Ibu, atau Wali sebelum menyimpan tanda tangan.");return false;}
+  const parentSection=role==="Ayah"?"DATA AYAH KANDUNG":role==="Ibu"?"DATA IBU KANDUNG":"DATA WALI";
+  const parentName=(formData[parentSection]||{}).nama||"";
+  if(!parentName){showError("Nama "+role+" belum tersedia pada data pendaftaran.");return false;}
+  const data=formData["PERSETUJUAN & TANDA TANGAN"]||{};
+  data.penanda_tangan=role;data.nama_penanda_tangan=parentName;
+  data.tanda_tangan_orang_tua=canvas.toDataURL("image/png");
+  formData["PERSETUJUAN & TANDA TANGAN"]=data;
+  canvas.dataset.signed="yes";
+  if(status)status.textContent="Tanda tangan "+role+" berhasil disimpan ✓";
+  savePSBDraft();
+  return true;
+ };
  if(saved){
   const img=new Image();
-  img.onload=()=>ctx.drawImage(img,0,0,width,height);
+  img.onload=()=>{ctx.drawImage(img,0,0,width,height);hasInk=true;canvas.dataset.signed="yes";if(status)status.textContent="Tanda tangan berhasil dipulihkan ✓";};
   img.src=saved;
  }
-
- const point=e=>{
-  const rect=canvas.getBoundingClientRect();
-  return {x:e.clientX-rect.left,y:e.clientY-rect.top};
- };
- const saveSignature=()=>{
-  if(!hasInk)return;
-  const image=canvas.toDataURL("image/png");
-  formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:image};
-  canvas.dataset.signed="yes";
-  savePSBDraft();
- };
- const stopDrawing=()=>{
-  if(!drawing)return;
-  drawing=false;
-  lastPoint=null;
-  saveSignature();
- };
-
+ const point=e=>{const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+ const stop=()=>{if(!drawing)return;drawing=false;lastPoint=null;if(status)status.textContent="Tanda tangan sudah dibuat. Tekan SIMPAN TANDA TANGAN.";};
  canvas.onpointerdown=e=>{
-  e.preventDefault();
-  drawing=true;
-  hasInk=true;
-  canvas.dataset.signed="yes";
+  e.preventDefault();drawing=true;hasInk=true;canvas.dataset.signed="";
   try{canvas.setPointerCapture(e.pointerId);}catch(_){}
-  const p=point(e);
-  lastPoint=p;
-  ctx.beginPath();
-  ctx.arc(p.x,p.y,1.4,0,Math.PI*2);
-  ctx.fillStyle="#173c30";
-  ctx.fill();
+  const p=point(e);lastPoint=p;ctx.beginPath();ctx.arc(p.x,p.y,1.4,0,Math.PI*2);ctx.fillStyle="#173c30";ctx.fill();
  };
  canvas.onpointermove=e=>{
-  if(!drawing)return;
-  e.preventDefault();
-  const p=point(e);
-  ctx.beginPath();
-  ctx.moveTo(lastPoint.x,lastPoint.y);
-  ctx.lineTo(p.x,p.y);
-  ctx.stroke();
-  lastPoint=p;
+  if(!drawing)return;e.preventDefault();const p=point(e);
+  ctx.beginPath();ctx.moveTo(lastPoint.x,lastPoint.y);ctx.lineTo(p.x,p.y);ctx.stroke();lastPoint=p;
  };
- canvas.onpointerup=stopDrawing;
- canvas.onpointercancel=stopDrawing;
- canvas.onlostpointercapture=stopDrawing;
- window.addEventListener("pointerup",stopDrawing);
-
+ canvas.onpointerup=stop;canvas.onpointercancel=stop;canvas.onlostpointercapture=stop;
+ document.getElementById("saveSignature").onclick=()=>{
+  if(markSaved())showError("");
+ };
  document.getElementById("clearSignature").onclick=()=>{
-  ctx.clearRect(0,0,width,height);
-  ctx.fillStyle="#ffffff";
-  ctx.fillRect(0,0,width,height);
-  hasInk=false;
-  canvas.dataset.signed="";
-  formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:""};
+  ctx.clearRect(0,0,width,height);ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);
+  hasInk=false;canvas.dataset.signed="";
+  const data=formData["PERSETUJUAN & TANDA TANGAN"]||{};
+  data.tanda_tangan_orang_tua="";formData["PERSETUJUAN & TANDA TANGAN"]=data;
+  if(status)status.textContent="Tanda tangan dihapus. Silakan tanda tangan kembali.";
   savePSBDraft();
  };
- if(saved)canvas.dataset.signed="yes";
+ const roleSelect=document.getElementById("penanda_tangan");
+ if(roleSelect)roleSelect.onchange=()=>{
+  const data=formData["PERSETUJUAN & TANDA TANGAN"]||{};
+  data.penanda_tangan=roleSelect.value;data.tanda_tangan_orang_tua="";
+  data.nama_penanda_tangan="";
+  formData["PERSETUJUAN & TANDA TANGAN"]=data;
+  hasInk=false;canvas.dataset.signed="";
+  ctx.clearRect(0,0,width,height);ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);
+  if(status)status.textContent="Pilihan penanda tangan berubah. Bubuhkan tanda tangan baru.";
+  savePSBDraft();
+ };
+ if(saved){
+  const sel=document.getElementById("penanda_tangan");
+  if(sel)sel.value=section.penanda_tangan||"";
+  canvas.dataset.signed="yes";
+ }
 }
 
 function collectCurrent(){
  const s=sections[current],obj={};
  s.fields.forEach(f=>{
   const [type,key]=f;
-  if(type==="file"||type==="signature")return;
+  if(type==="file")return;
+  if(type==="signature"){obj[key]=(formData[s.title]||{})[key]||"";return;}
   if(type==="radio")obj[key]=document.querySelector(`[name="${key}"]:checked`)?.value||"";
   else if(type==="check")obj[key]=[...document.querySelectorAll(`[name="${key}"]:checked`)].map(x=>x.value);
   else obj[key]=document.getElementById(key)?.value||"";
  });
+ if(s.title==="PERSETUJUAN & TANDA TANGAN"){
+  const role=obj.penanda_tangan||"";
+  const parentSection=role==="Ayah"?"DATA AYAH KANDUNG":role==="Ibu"?"DATA IBU KANDUNG":"DATA WALI";
+  obj.nama_penanda_tangan=(formData[parentSection]||{}).nama||"";
+ }
  formData[s.title]=obj;
 }
 function showError(msg){
  const e=document.getElementById("error");
  e.textContent=msg;e.style.display="block";
  window.scrollTo({top:document.querySelector(".wrap").offsetTop,behavior:"smooth"});
+}
+function canvasSignedForCurrentPad(){
+ const data=formData["PERSETUJUAN & TANDA TANGAN"]||{};
+ return !!(data.tanda_tangan_orang_tua&&data.penanda_tangan&&data.nama_penanda_tangan);
 }
 function validateCurrent(){
  const s=sections[current];collectCurrent();
@@ -292,14 +295,16 @@ function validateCurrent(){
   if(!required||(EDIT_ID&&type==="file"))continue;
   let val;
   if(type==="signature"){
-   const pad=document.getElementById("parentSignature");
-   const saved=(formData[s.title]||{})[key]||"";
-   if(pad && pad.dataset.signed==="yes" && !saved){
-    formData[s.title]=formData[s.title]||{};
-    formData[s.title][key]=pad.toDataURL("image/png");
-   }
-   val=(formData[s.title]||{})[key]||"";
-   if(!val){showError("Mohon bubuhkan tanda tangan orang tua/wali terlebih dahulu.");return false;}
+   const data=formData[s.title]||{};
+   const role=document.getElementById("penanda_tangan")?.value||data.penanda_tangan||"";
+   if(!role){showError("Pilih penanda tangan: Ayah, Ibu, atau Wali.");return false;}
+   const parentSection=role==="Ayah"?"DATA AYAH KANDUNG":role==="Ibu"?"DATA IBU KANDUNG":"DATA WALI";
+   const parentName=(formData[parentSection]||{}).nama||"";
+   if(!parentName){showError("Nama "+role+" belum diisi pada bagian data "+role+".");return false;}
+   val=data[key]||"";
+   if(!val||!canvasSignedForCurrentPad()){showError("Tekan tombol SIMPAN TANDA TANGAN setelah membubuhkan tanda tangan.");return false;}
+   data.penanda_tangan=role;data.nama_penanda_tangan=parentName;
+   formData[s.title]=data;
    continue;
   }
   if(type==="radio")val=document.querySelector(`[name="${key}"]:checked`)?.value;
