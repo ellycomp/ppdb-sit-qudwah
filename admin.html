@@ -357,8 +357,19 @@ async function createReceiptPdfDataUri(student,row,extra){
    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}
   }).from(content).toPdf();
   const dataUri=await worker.outputPdf("datauristring");
-  if(!dataUri||!dataUri.startsWith("data:application/pdf;base64,"))throw new Error("PDF kwitansi gagal dibuat dalam format yang benar.");
-  const encoded=dataUri.slice(dataUri.indexOf(",")+1);
+  if(!dataUri || typeof dataUri !== "string" || !dataUri.startsWith("data:")) {
+    throw new Error("PDF kwitansi gagal dibuat. Hasil dari pembuat PDF bukan Data URI.");
+  }
+  const commaIndex = dataUri.indexOf(",");
+  if (commaIndex < 0) throw new Error("Data PDF tidak memiliki pemisah Base64.");
+  const mimeHeader = dataUri.slice(0, commaIndex).toLowerCase();
+  if (!mimeHeader.startsWith("data:application/pdf") || !mimeHeader.includes(";base64")) {
+    throw new Error("Format hasil bukan PDF Base64: " + mimeHeader);
+  }
+  const encoded = dataUri.slice(commaIndex + 1).replace(/\\s/g, "");
+  if (!encoded || encoded.length < 1000) throw new Error("Data PDF kosong atau terlalu kecil.");
+  const pdfHeader = atob(encoded.slice(0, 32));
+  if (!pdfHeader.startsWith("%PDF-")) throw new Error("Hasil konversi tidak memiliki header PDF yang valid.");
   if(encoded.length<8000)throw new Error("PDF yang dihasilkan kosong atau terlalu kecil. Kwitansi tidak diunggah.");
   const head=atob(encoded.slice(0,24));
   if(!head.startsWith("%PDF-"))throw new Error("Berkas hasil bukan PDF yang valid. Kwitansi tidak diunggah.");
