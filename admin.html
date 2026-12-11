@@ -147,40 +147,63 @@ function shareReceiptWhatsApp(paymentId){
  if(!phone||phone.length<10){message("paymentMessage","Nomor HP pendaftar tidak valid atau belum diisi pada formulir pendaftaran.","error");return;}
  const lines=[
   "Assalamu'alaikum, Bapak/Ibu.",
-  "Berikut informasi kwitansi pembayaran dari SIT Qudwah.",
+  "Berikut kwitansi pembayaran dari SIT Qudwah.",
   "Nama calon siswa: "+(student?.nama_calon_siswa||"—"),
   "Nomor kwitansi: "+(row.nomor_kwitansi||"—"),
   "Tanggal: "+(row.tanggal_pembayaran||"—"),
   "Jenis pembayaran: "+(row.jenis_pembayaran||"—"),
   "Jumlah dibayar: "+money(row.jumlah),
   "Sisa tagihan: "+money(row.sisa_tagihan),
-  row.url_pdf ? "PDF kwitansi: "+row.url_pdf : "PDF kwitansi belum tersedia sebagai tautan. Silakan lampirkan file PDF secara manual.",
+  row.url_pdf||"",
   "Terima kasih.\nSIT Qudwah"
- ].join("\n");
- showWhatsAppChooser(phone,lines);
+ ].filter(Boolean).join("\n");
+ showWhatsAppChooser(phone,lines,paymentId);
 }
-function showWhatsAppChooser(phone,text){
- let modal=document.getElementById("waAppChooser");
- if(!modal){
-  modal=document.createElement("div");modal.id="waAppChooser";
-  modal.style.cssText="position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px";
-  modal.innerHTML='<div style="background:#fff;width:min(390px,100%);border-radius:18px;padding:22px;box-shadow:0 15px 50px #0003"><h3 style="margin:0 0 8px;color:#173c30;font-size:20px">Pilih aplikasi pengirim</h3><p style="margin:0 0 16px;color:#71877d;font-size:13px">Nomor tujuan: <b id="waTargetNumber"></b></p><div style="display:grid;gap:10px"><button type="button" id="waPrimaryBtn" style="background:#e8f0ea;color:#075c3b;text-align:left">WhatsApp</button><button type="button" id="waCloneBtn" style="background:#e8f0ea;color:#075c3b;text-align:left">WhatsApp Ganda</button><button type="button" id="waBusinessBtn" style="background:#e8f0ea;color:#075c3b;text-align:left">WhatsApp Business</button></div><button type="button" id="waCancelBtn" style="display:block;margin:14px auto 0;background:transparent;color:#3567b7">BATAL</button><p style="font-size:11px;color:#71877d;margin:12px 0 0">Jika pilihan WhatsApp ganda tidak terbuka langsung, Android mungkin menampilkan pemilih akun/aplikasi.</p></div>';
-  document.body.appendChild(modal);
- }
- document.getElementById("waTargetNumber").textContent="+"+phone;
- const go=(kind)=>{
-  modal.remove();
-  const q="phone="+encodeURIComponent(phone)+"&text="+encodeURIComponent(text);
-  let url;
-  if(kind==="business")url="intent://send?"+q+"#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end";
-  else if(kind==="primary")url="intent://send?"+q+"#Intent;scheme=whatsapp;package=com.whatsapp;end";
-  else url="https://wa.me/"+phone+"?text="+encodeURIComponent(text);
-  window.location.href=url;
+function showWhatsAppChooser(phone,text,paymentId){
+ const modal=document.createElement("div");
+ modal.style.cssText="position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px";
+ modal.innerHTML='<div style="background:#fff;width:min(390px,100%);border-radius:18px;padding:22px;box-shadow:0 15px 50px #0003"><h3 style="margin:0 0 8px;color:#173c30;font-size:20px">Kirim kwitansi PDF</h3><p style="margin:0 0 12px;color:#71877d;font-size:13px">Nomor tujuan: <b>+'+phone+'</b></p><p id="waPdfStatus" style="font-size:13px;color:#71877d">Menyiapkan file PDF dari Google Drive…</p><button type="button" id="waSharePdfBtn" disabled style="width:100%;margin-top:8px">PILIH WHATSAPP & KIRIM PDF</button><button type="button" id="waCancelPdfBtn" style="display:block;margin:14px auto 0;background:transparent;color:#3567b7">BATAL</button><p style="font-size:11px;color:#71877d;margin:10px 0 0">Android akan menampilkan aplikasi yang mendukung pengiriman PDF, termasuk WhatsApp atau WA Business jika tersedia.</p></div>';
+ document.body.appendChild(modal);
+ const status=modal.querySelector("#waPdfStatus"),shareBtn=modal.querySelector("#waSharePdfBtn");
+ let pdfFile=null,closed=false;
+ modal.querySelector("#waCancelPdfBtn").onclick=()=>{closed=true;modal.remove();};
+ (async()=>{
+  try{
+   const {data:sessionData,error:sessionError}=await db.auth.getSession();
+   if(sessionError)throw sessionError;
+   const token=sessionData?.session?.access_token;
+   if(!token)throw new Error("Sesi administrator berakhir. Silakan login kembali.");
+   const {data,error}=await db.functions.invoke("ppdb-api",{
+    body:{action:"get_receipt_pdf",payment_id:paymentId},
+    headers:{Authorization:"Bearer "+token}
+   });
+   if(error)throw error;
+   if(data?.error)throw new Error(data.error);
+   const binary=atob(data.pdfBase64),bytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+   pdfFile=new File([bytes],data.fileName||"kwitansi.pdf",{type:"application/pdf"});
+   if(!closed){status.textContent="PDF siap dilampirkan. Tekan tombol di bawah untuk memilih WhatsApp.";shareBtn.disabled=false;}
+  }catch(err){
+   if(!closed)status.textContent="PDF belum dapat diambil: "+(err.message||err)+". Anda masih dapat mengirim teks dan tautan PDF.";
+   if(!closed){shareBtn.textContent="KIRIM TEKS & TAUTAN PDF";shareBtn.disabled=false;}
+  }
+ })();
+ shareBtn.onclick=async()=>{
+  try{
+   if(pdfFile&&navigator.canShare&&navigator.canShare({files:[pdfFile]})){
+    await navigator.share({title:"Kwitansi Pembayaran SIT Qudwah",text:text,files:[pdfFile]});
+    message("paymentMessage","Menu berbagi terbuka. Pilih WhatsApp/WA Business dan percakapan wali siswa.","ok");
+   }else if(pdfFile&&navigator.share){
+    await navigator.share({title:"Kwitansi Pembayaran SIT Qudwah",text:text});
+    message("paymentMessage","Perangkat tidak mendukung lampiran PDF melalui menu berbagi. Teks dan tautan PDF dibagikan.","");
+   }else{
+    window.location.href="https://wa.me/"+phone+"?text="+encodeURIComponent(text);
+   }
+   modal.remove();
+  }catch(err){
+   if(err?.name!=="AbortError")message("paymentMessage","Gagal membuka menu berbagi: "+(err.message||err),"error");
+  }
  };
- document.getElementById("waPrimaryBtn").onclick=()=>go("primary");
- document.getElementById("waCloneBtn").onclick=()=>go("clone");
- document.getElementById("waBusinessBtn").onclick=()=>go("business");
- document.getElementById("waCancelBtn").onclick=()=>modal.remove();
 }
 async function deleteReceipt(paymentId){
  const row=selectedPayments.find(x=>x.id===paymentId);
