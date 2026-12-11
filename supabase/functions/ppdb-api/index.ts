@@ -318,37 +318,100 @@ async function staffList(req: Request): Promise<Response> {
   return reply({ ok: true, staff });
 }
 async function staffSave(body: any, req: Request): Promise<Response> {
-  const supabase = await adminDb(req);
-  const name = String(body?.nama || "").trim();
-  const imageData = String(body?.signatureData || "");
-  if (name.length < 2 || name.length > 120) return reply({ error: "Nama petugas wajib diisi (2–120 karakter)." }, 400);
-  const match = imageData.match(/^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/);
-  if (!match) return reply({ error: "Tanda tangan harus berupa gambar PNG atau JPG." }, 400);
-  const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
-  if (!bytes.length || bytes.length > 1024 * 1024) return reply({ error: "Ukuran tanda tangan maksimal 1 MB." }, 400);
-  const folderId = Deno.env.get("GOOGLE_DRIVE_FOLDER_ID");
-  if (!folderId) return reply({ error: "Folder Google Drive belum dikonfigurasi." }, 503);
-  const token = await getGoogleAccessToken();
-  const mime = match[1], ext = mime === "image/png" ? "png" : "jpg";
-  const boundary = "staff_" + crypto.randomUUID();
-  const multipart = new Blob([
-    "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
-    JSON.stringify({ name: "TANDA_TANGAN_PETUGAS_" + name.replace(/[^A-Za-z0-9_-]/g, "_") + "." + ext, parents: [folderId] }),
-    "\r\n--" + boundary + "\r\nContent-Type: " + mime + "\r\n\r\n",
-    bytes, "\r\n--" + boundary + "--",
-  ]);
-  const upload = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
-    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart,
-  });
-  const uploaded = await upload.json();
-  if (!upload.ok) throw new Error("Upload tanda tangan gagal: " + (uploaded.error?.message || upload.status));
-  const { data, error } = await supabase.from("petugas_penerima").insert({ nama: name, drive_file_id: uploaded.id }).select("id,nama").single();
-  if (error) {
-    await fetch("https://www.googleapis.com/drive/v3/files/" + uploaded.id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-    throw error;
+  try {
+    const supabase = await adminDb(req);
+    const name = String(body?.nama || "").trim();
+    if (name.length < 2 || name.length > 120) {
+      return reply({ error: "Nama petugas wajib diisi (2–120 karakter)." }, 400);
+    }
+
+    const imageData = String(body?.signatureData || "");
+    const match = imageData.match(/^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return reply({ error: "Tanda tangan harus berupa gambar PNG atau JPG." }, 400);
+    }
+
+    const mime = match[1];
+    let bytes: Uint8Array;
+    try {
+      bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+    } catch {
+      return reply({ error: "File tanda tangan tidak dapat dibaca. Pilih ulang file PNG/JPG." }, 400);
+    }
+
+    if (!bytes.length || bytes.length > 1024 * 1024) {
+      return reply({ error: "Ukuran tanda tangan maksimal 1 MB." }, 400);
+    }
+
+    const folderId = Deno.env.get("GOOGLE_DRIVE_FOLDER_ID");
+    if (!folderId) {
+      return reply({ error: "Secret GOOGLE_DRIVE_FOLDER_ID belum diatur di Supabase." }, 503);
+    }
+
+    const token = await getGoogleAccessToken();
+    const ext = mime === "image/png" ? "png" : "jpg";
+    const safeName = name.replace(/[^A-Za-z0-9_-]/g, "_");
+    const fileName = "TANDA_TANGAN_PETUGAS_" + safeName + "." + ext;
+    const boundary = "staff_" + crypto.randomUUID();
+
+    const multipart = new Blob([
+      "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
+      JSON.stringify({ name: fileName, parents: [folderId] }),
+      "\r\n--" + boundary + "\r\nContent-Type: " + mime + "\r\n\r\n",
+      bytes,
+      "\r\n--" + boundary + "--"
+    ]);
+
+    const upload = await fetch(
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "multipart/related; boundary=" + boundary
+        },
+        body: multipart
+      }
+    );
+
+    const uploaded = await upload.json().catch(() => ({}));
+    if (!upload.ok || !uploaded.id) {
+      const detail = uploaded?.error?.message || ("HTTP " + upload.status);
+      throw new Error("Google Drive gagal menerima tanda tangan: " + detail);
+    }
+
+    const { data, error } = await supabase
+      .from("petugas_penerima")
+      .insert({ nama: name, drive_file_id: uploaded.id })
+      .select("id,nama")
+      .single();
+
+    if (error) {
+      await fetch(
+        "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(uploaded.id),
+        {
+          method: "DELETE",
+          headers: { Authorization: "Bearer " + token }
+        }
+      );
+      throw new Error("Google Drive berhasil diunggah, tetapi database gagal menyimpan petugas: " + error.message);
+    }
+
+    return reply({
+      ok: true,
+      staff: data,
+      message: "Petugas dan tanda tangannya berhasil disimpan."
+    });
+  } catch (error) {
+    console.error("STAFF_SAVE_ERROR:", error);
+    return reply({
+      error: error instanceof Error
+        ? error.message
+        : "Kesalahan tidak diketahui saat menyimpan tanda tangan."
+    }, 500);
   }
-  return reply({ ok: true, staff: data, message: "Petugas dan tanda tangannya berhasil disimpan." });
 }
+
 async function staffDelete(body: any, req: Request): Promise<Response> {
   const supabase = await adminDb(req);
   const id = String(body?.id || "");
