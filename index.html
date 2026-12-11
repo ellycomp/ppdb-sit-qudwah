@@ -42,7 +42,8 @@ button{border:0;border-radius:10px;padding:13px 21px;font-weight:700;font-size:1
 .admin-button{display:inline-block;padding:10px 20px;background:#075c3b;color:white;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:8px}
 @media(max-width:600px){.hero{padding:20px 15px 68px}.brand{font-size:17px}#schoolLogo{width:82px!important;height:82px!important}.wrap{padding:0 10px}.intro,.section{padding:20px;border-radius:14px}h1{font-size:23px}.section h2{font-size:18px}.nav button{padding:12px 15px}}
 </style>
-<script>const SUPABASE_URL="https://krctodqnijlmhochsvxm.supabase.co";const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";\nconst db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);const EDIT_ID=new URLSearchParams(location.search).get("edit");</script>
+<script>const SUPABASE_URL="https://krctodqnijlmhochsvxm.supabase.co";const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);const EDIT_ID=new URLSearchParams(location.search).get("edit");</script>
 </head>
 <body>
 <header class="hero">
@@ -318,8 +319,28 @@ function clearPSBDraft(){
 
 function bukaAdmin(){window.location.href="./admin.html";}
 
+
+async function loadRegistrationForEdit(){
+ if(!EDIT_ID)return;
+ try{
+  const {data:sessionData}=await db.auth.getSession();
+  if(!sessionData.session)throw new Error("Sesi admin tidak ditemukan. Kembali ke panel admin, login, lalu tekan EDIT.");
+  const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",sessionData.session.user.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(profile?.role!=="admin")throw new Error("Akun tidak memiliki hak administrator.");
+  const {data:item,error}=await db.from("pendaftaran").select("id,nomor_pendaftaran,nama_calon_siswa,unit_pendidikan,data").eq("id",EDIT_ID).single();
+  if(error)throw error;
+  Object.assign(formData,item.data||{});
+  current=0;render();
+  document.querySelector(".intro h1").textContent="Edit Data Pendaftaran";
+  document.querySelector(".intro p").textContent="Perbaiki data calon siswa, lalu simpan perubahan. Dokumen lama tetap dipertahankan.";
+  document.getElementById("draftNotice").textContent="Mode edit: "+item.nomor_pendaftaran+" · "+item.nama_calon_siswa;
+  document.getElementById("next").textContent="Simpan Perubahan";
+ }catch(err){showError(err.message||"Data tidak dapat dibuka.");}
+}
 restorePSBDraft();
 render();
+loadRegistrationForEdit();
 </script>
 </body>
 </html>
