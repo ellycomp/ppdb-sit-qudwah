@@ -7,39 +7,39 @@
 <title>Pendaftaran Siswa Baru | SIT Qudwah</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <style>
-:root{--navy:#12324a;--blue:#176b87;--gold:#d7ad5b;--ink:#203344;--muted:#718096;--bg:#f2f6f8;--line:#e3eaf0}
+:root{--navy:#075c3b;--blue:#087447;--gold:#f28c28;--ink:#173c30;--muted:#71877d;--bg:#eef5f0;--line:#dce9df;--orange:#f28c28;--green-dark:#00452f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
-.hero{background:linear-gradient(125deg,#102d43,#176b87);color:#fff;padding:26px 18px 74px}
+.hero{background:linear-gradient(125deg,#00452f,#087447 68%,#0b8150);color:#fff;padding:26px 18px 74px}
 .hero-in{max-width:980px;margin:auto;display:flex;align-items:center;gap:15px}
 .school{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;opacity:.86}.brand{font-size:20px;font-weight:800;margin-top:5px}
 .wrap{max-width:980px;margin:-48px auto 55px;padding:0 15px}
-.card{background:white;border-radius:18px;box-shadow:0 10px 35px #18384d12;margin-bottom:16px}
+.card{background:white;border-radius:18px;box-shadow:0 10px 35px #06452f12;margin-bottom:16px}
 .intro{padding:27px;border-top:5px solid var(--gold)}
 h1{font-size:27px;color:var(--navy);margin:0 0 9px}.intro p{color:var(--muted);line-height:1.6;margin:0}
 .steps{display:flex;gap:7px;margin-top:22px;overflow:auto;padding-bottom:3px}
-.step{flex:1;min-width:80px;text-align:center;font-size:11px;color:#82909d}
-.dot{width:27px;height:27px;border-radius:50%;background:#e9eff3;color:#607080;display:grid;place-items:center;margin:0 auto 6px;font-weight:700}
-.step.active{color:var(--blue);font-weight:700}.step.active .dot{background:var(--blue);color:white}.step.done .dot{background:#dff3e9;color:#16834d}
-.progress{height:7px;background:#e8eef2;border-radius:99px;margin-top:17px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--gold));transition:width .2s}
+.step{flex:1;min-width:80px;text-align:center;font-size:11px;color:#82978d}
+.dot{width:27px;height:27px;border-radius:50%;background:#e8f0ea;color:#60796b;display:grid;place-items:center;margin:0 auto 6px;font-weight:700}
+.step.active{color:var(--blue);font-weight:700}.step.active .dot{background:var(--blue);color:white}.step.done .dot{background:#dff3e9;color:#087447}
+.progress{height:7px;background:#e5eee7;border-radius:99px;margin-top:17px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--gold));transition:width .2s}
 .section{padding:25px}.section-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:18px}
 .section h2{margin:0;color:var(--navy);font-size:20px}.section-desc{font-size:13px;color:var(--muted);margin-top:6px}
-.field{padding:15px 0;border-bottom:1px solid #edf1f4}.field:last-child{border-bottom:0}
+.field{padding:15px 0;border-bottom:1px solid #e7efe9}.field:last-child{border-bottom:0}
 label.title{display:block;font-size:14px;font-weight:700;margin-bottom:9px}.req{color:#c64747}.hint{font-size:12px;color:var(--muted);margin:-3px 0 9px}
-input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;border:1px solid #d8e2e9;background:#fbfdff;border-radius:10px;padding:13px 14px;font:inherit;color:var(--ink);outline:none}
-textarea{min-height:80px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #176b8718}
+input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;border:1px solid #d5e3d8;background:#fbfdfb;border-radius:10px;padding:13px 14px;font:inherit;color:var(--ink);outline:none}
+textarea{min-height:80px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #08744718}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
 .opt{display:flex;gap:9px;align-items:flex-start;padding:11px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:13px}
-.opt:has(input:checked){border-color:var(--blue);background:#f1f8fb}.opt input{accent-color:var(--blue);margin-top:2px}
-.filebox{border:1px dashed #b8c8d3;border-radius:12px;padding:15px;background:#fbfdff}
+.opt:has(input:checked){border-color:var(--blue);background:#eff8f1}.opt input{accent-color:var(--blue);margin-top:2px}
+.filebox{border:1px dashed #a9c6b3;border-radius:12px;padding:15px;background:#f8fcf8}
 .filebox input{width:100%;font-size:13px}.filehint{font-size:11px;color:var(--muted);margin-top:8px}
 .nav{display:flex;justify-content:space-between;gap:10px;margin-top:20px}
 button{border:0;border-radius:10px;padding:13px 21px;font-weight:700;font-size:14px;cursor:pointer}
-.btn-secondary{background:#eaf0f4;color:var(--navy)}.btn-primary{background:var(--navy);color:#fff;box-shadow:0 5px 14px #12324a25}.btn-primary:disabled{opacity:.55;cursor:wait}
+.btn-secondary{background:#e8f0ea;color:var(--navy)}.btn-primary{background:linear-gradient(100deg,#f28c28,#e97812);color:#fff;box-shadow:0 5px 14px #f28c2825}.btn-primary:disabled{opacity:.55;cursor:wait}
 .error{display:none;margin-top:14px;padding:12px;border-radius:10px;background:#fff0ef;color:#a52a25;font-size:13px}
-.success{display:none;text-align:center;padding:42px 24px}.success .tick{width:65px;height:65px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:#e4f6ec;color:#16834d;font-size:34px}
-.receipt{background:#f4f8fa;border-radius:12px;padding:14px;margin:20px auto;max-width:360px}
-.footer{text-align:center;font-size:11px;color:#84919c;padding:14px}
-.admin-button{display:inline-block;padding:10px 20px;background:#12324a;color:white;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:8px}
+.success{display:none;text-align:center;padding:42px 24px}.success .tick{width:65px;height:65px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:#e4f6ec;color:#087447;font-size:34px}
+.receipt{background:#f1f7f2;border-radius:12px;padding:14px;margin:20px auto;max-width:360px}
+.footer{text-align:center;font-size:11px;color:#84968c;padding:14px}
+.admin-button{display:inline-block;padding:10px 20px;background:#075c3b;color:white;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:8px}
 @media(max-width:600px){.hero{padding:20px 15px 68px}.brand{font-size:17px}#schoolLogo{width:82px!important;height:82px!important}.wrap{padding:0 10px}.intro,.section{padding:20px;border-radius:14px}h1{font-size:23px}.section h2{font-size:18px}.nav button{padding:12px 15px}}
 </style>
 <script>const SUPABASE_URL="https://krctodqnjlmhochsvxm.supabase.co";const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";</script>
@@ -60,7 +60,7 @@ button{border:0;border-radius:10px;padding:13px 21px;font-weight:700;font-size:1
 <section class="card intro">
 <h1>Pendaftaran Siswa Baru</h1>
 <p>Selamat datang di layanan pendaftaran peserta didik baru SIT Qudwah. Silakan lengkapi data dengan benar sesuai dokumen resmi.</p>
-<p id="draftNotice" style="margin-top:12px;padding:10px 12px;background:#eef7fb;border-radius:9px;font-size:12px;color:#176b87;">Isian formulir disimpan otomatis pada perangkat ini selama maksimal 30 hari. Dokumen yang diunggah perlu dipilih kembali jika halaman dibuka ulang.</p>
+<p id="draftNotice" style="margin-top:12px;padding:10px 12px;background:#edf7ef;border-radius:9px;font-size:12px;color:#087447;">Isian formulir disimpan otomatis pada perangkat ini selama maksimal 30 hari. Dokumen yang diunggah perlu dipilih kembali jika halaman dibuka ulang.</p>
 <div class="steps" id="steps"></div><div class="progress"><div class="bar" id="bar"></div></div>
 </section>
 <form id="psbForm" novalidate>
