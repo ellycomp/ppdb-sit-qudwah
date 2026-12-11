@@ -333,29 +333,38 @@ async function createReceiptPdfDataUri(student,row,extra){
  const parsed=new DOMParser().parseFromString(html,"text/html");
  const source=parsed.querySelector("main");
  if(!source)throw new Error("Isi kwitansi tidak dapat disiapkan menjadi PDF.");
+
+ // Salin CSS kwitansi juga; sebelumnya hanya elemen <main> yang disalin.
  const wrapper=document.createElement("div");
- wrapper.style.cssText="position:fixed;left:-10000px;top:0;width:190mm;background:#fff;color:#173c30;padding:8mm;font:14px Arial,sans-serif";
- wrapper.appendChild(source.cloneNode(true));
+ wrapper.setAttribute("aria-hidden","true");
+ wrapper.style.cssText="position:fixed;left:0;top:0;width:190mm;min-height:100mm;box-sizing:border-box;background:#fff;color:#173c30;padding:8mm;font:14px Arial,sans-serif;z-index:2147483647;pointer-events:none;overflow:visible";
+ parsed.querySelectorAll("style").forEach(style=>{
+  const copy=document.createElement("style");
+  copy.textContent=style.textContent;
+  wrapper.appendChild(copy);
+ });
+ const content=document.createElement("div");
+ content.style.cssText="width:100%;background:#fff;color:#173c30";
+ content.appendChild(source.cloneNode(true));
+ wrapper.appendChild(content);
  document.body.appendChild(wrapper);
  try{
-  const pdfBlob=await html2pdf().set({
-   margin:0, image:{type:"jpeg",quality:0.96},
-   html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const worker=html2pdf().set({
+   margin:0,
+   image:{type:"jpeg",quality:0.98},
+   html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,scrollX:0,scrollY:0},
    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}
-  }).from(wrapper).outputPdf("blob");
-  if(!pdfBlob||pdfBlob.size<1000)throw new Error("PDF kwitansi kosong atau terlalu kecil ("+(pdfBlob?.size||0)+" byte).");
-  if(pdfBlob.type&&pdfBlob.type!=="application/pdf")throw new Error("Format hasil PDF tidak valid: "+pdfBlob.type);
-  const dataUri=await new Promise((resolve,reject)=>{
-   const reader=new FileReader();
-   reader.onload=()=>resolve(String(reader.result||""));
-   reader.onerror=()=>reject(new Error("Gagal membaca hasil PDF."));
-   reader.readAsDataURL(pdfBlob);
-  });
-  if(!dataUri.startsWith("data:application/pdf;base64,"))throw new Error("Konversi PDF ke Base64 gagal.");
+  }).from(content).toPdf();
+  const dataUri=await worker.outputPdf("datauristring");
+  if(!dataUri||!dataUri.startsWith("data:application/pdf;base64,"))throw new Error("PDF kwitansi gagal dibuat dalam format yang benar.");
+  const encoded=dataUri.slice(dataUri.indexOf(",")+1);
+  if(encoded.length<8000)throw new Error("PDF yang dihasilkan kosong atau terlalu kecil. Kwitansi tidak diunggah.");
+  const head=atob(encoded.slice(0,24));
+  if(!head.startsWith("%PDF-"))throw new Error("Berkas hasil bukan PDF yang valid. Kwitansi tidak diunggah.");
   return dataUri;
  }finally{wrapper.remove();}
 }
-
 function numberWords(n){
  const words=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
  n=Math.floor(Number(n)||0);if(n<12)return words[n];if(n<20)return numberWords(n-10)+" belas";if(n<100)return numberWords(Math.floor(n/10))+" puluh "+numberWords(n%10);if(n<200)return "seratus "+numberWords(n-100);if(n<1000)return numberWords(Math.floor(n/100))+" ratus "+numberWords(n%100);if(n<2000)return "seribu "+numberWords(n-1000);if(n<1000000)return numberWords(Math.floor(n/1000))+" ribu "+numberWords(n%1000);if(n<1000000000)return numberWords(Math.floor(n/1000000))+" juta "+numberWords(n%1000000);return String(n);
