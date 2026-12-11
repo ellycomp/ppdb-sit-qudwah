@@ -195,7 +195,7 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
 
 async function getReceiptPdf(body: any, req: Request): Promise<Response> {
   const authHeader = req.headers.get("Authorization") || "";
-  const jwt = authHeader.replace(/^Bearer\\s+/i, "");
+  const jwt = authHeader.replace(/^Bearer\s+/i, "");
   if (!jwt) return reply({ error: "Sesi administrator tidak ditemukan." }, 401);
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
