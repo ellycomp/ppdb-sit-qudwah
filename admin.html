@@ -135,15 +135,10 @@ async function loadPaymentHistory(){
  updatePaymentSummary();
 }
 
-function shareReceiptWhatsApp(paymentId){
+async function shareReceiptWhatsApp(paymentId){
  const row=selectedPayments.find(x=>x.id===paymentId);
  if(!row){message("paymentMessage","Data kwitansi tidak ditemukan.","error");return;}
  const student=registrations.find(s=>s.id===row.pendaftaran_id);
- const contact=student?.data?.["KONTAK"]||{};
- let phone=String(contact.hp||"").replace(/\D/g,"");
- if(phone.startsWith("0"))phone="62"+phone.slice(1);
- else if(phone.startsWith("8"))phone="62"+phone;
- if(!phone){message("paymentMessage","Nomor HP pendaftar belum diisi pada formulir (bagian KONTAK).","error");return;}
  const lines=[
   "Assalamu'alaikum, Bapak/Ibu.",
   "Berikut informasi kwitansi pembayaran dari SIT Qudwah.",
@@ -155,8 +150,18 @@ function shareReceiptWhatsApp(paymentId){
   "Sisa tagihan: "+money(row.sisa_tagihan),
   row.url_pdf ? "PDF kwitansi: "+row.url_pdf : "PDF kwitansi belum tersedia sebagai tautan. Silakan lampirkan file PDF secara manual.",
   "Terima kasih.\nSIT Qudwah"
- ];
- window.open("https://wa.me/"+phone+"?text="+encodeURIComponent(lines.join("\n")),"_blank","noopener");
+ ].join("\n");
+ if(navigator.share){
+  try{
+   await navigator.share({title:"Kwitansi Pembayaran SIT Qudwah",text:lines});
+   message("paymentMessage","Menu pilihan aplikasi dibuka. Silakan pilih WhatsApp, WhatsApp ganda, atau WA Business.","ok");
+  }catch(err){
+   if(err?.name!=="AbortError")message("paymentMessage","Gagal membuka pilihan aplikasi: "+(err.message||err),"error");
+  }
+ }else{
+  message("paymentMessage","Browser tidak mendukung menu pilihan aplikasi. Membuka WhatsApp.","");
+  window.open("https://wa.me/?text="+encodeURIComponent(lines),"_blank","noopener");
+ }
 }
 async function deleteReceipt(paymentId){
  const row=selectedPayments.find(x=>x.id===paymentId);
