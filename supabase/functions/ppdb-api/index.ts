@@ -145,7 +145,16 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
   if (!folderId) return reply({ error: "GOOGLE_DRIVE_FOLDER_ID belum diatur." }, 503);
   const token = await getGoogleAccessToken();
   const safeName = receiptNo.replace(/[^A-Za-z0-9_-]/g, "_") + ".pdf";
-  const bytes = Uint8Array.from(atob(pdfBase64.replace(/^data:application\/pdf;base64,/, "")), c => c.charCodeAt(0));
+  // Decode the Base64 payload; data URIs may include extra MIME parameters.
+  const base64Payload = pdfBase64.includes(",") ? pdfBase64.slice(pdfBase64.indexOf(",") + 1) : pdfBase64;
+  const normalizedBase64 = base64Payload.replace(/\s/g, "");
+  if (!normalizedBase64 || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalizedBase64)) {
+    return reply({ error: "Format data PDF tidak valid (bukan Base64 standar)." }, 400);
+  }
+  let decodedPdf: string;
+  try { decodedPdf = atob(normalizedBase64); }
+  catch (_) { return reply({ error: "Isi PDF gagal didekode. Silakan muat ulang halaman dan buat kwitansi kembali." }, 400); }
+  const bytes = Uint8Array.from(decodedPdf, c => c.charCodeAt(0));
   const boundary = "receipt_" + crypto.randomUUID();
   const multipart = new Blob([
     "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
