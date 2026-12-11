@@ -201,7 +201,8 @@ async function getReceiptPdf(body: any, req: Request): Promise<Response> {
   const { data: payment, error } = await supabase.from("pembayaran")
     .select("url_pdf,nomor_kwitansi").eq("id", paymentId).single();
   if (error || !payment) return reply({ error: "Data kwitansi tidak ditemukan." }, 404);
-  const match = String(payment.url_pdf || "").match(/(?:\\/file\\/d\\/|[?&]id=)([^/?&]+)/);
+  const urlText = String(payment.url_pdf || "");
+  const match = urlText.match(/\/file\/d\/([A-Za-z0-9_-]+)/) || urlText.match(/[?&]id=([A-Za-z0-9_-]+)/);
   if (!match?.[1]) return reply({ error: "File PDF kwitansi belum tersimpan di Google Drive." }, 404);
 
   const token = await getGoogleAccessToken();
