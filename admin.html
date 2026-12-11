@@ -276,11 +276,19 @@ async function savePayment(){
   if(sessionError)throw sessionError;
   const accessToken=sessionData?.session?.access_token;
   if(!accessToken)throw new Error("Sesi administrator berakhir. Silakan login kembali.");
-  const {data:result,error}=await db.functions.invoke("ppdb-api",{
-   body:{action:"save_receipt",data:payloadWithNumber(payload,number),pdfBase64:pdfDataUri},
-   headers:{Authorization:"Bearer "+accessToken}
+  const apiResponse=await fetch(SUPABASE_URL+"/functions/v1/ppdb-api",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "apikey":SUPABASE_ANON_KEY,
+    "Authorization":"Bearer "+accessToken
+   },
+   body:JSON.stringify({action:"save_receipt",data:payloadWithNumber(payload,number),pdfBase64:pdfDataUri})
   });
-  if(error)throw error;
+  const responseText=await apiResponse.text();
+  let result={};
+  try{result=responseText?JSON.parse(responseText):{};}catch(_){result={error:responseText||"Server tidak mengirim detail error."};}
+  if(!apiResponse.ok)throw new Error("HTTP "+apiResponse.status+" "+apiResponse.statusText+": "+(result.error||result.message||responseText||"Permintaan ditolak Supabase."));
   if(result?.error)throw new Error(result.error);
   const row=result.payment;
   await loadPaymentHistory();
