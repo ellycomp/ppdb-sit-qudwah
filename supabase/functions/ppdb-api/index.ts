@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
 
 async function saveReceipt(body: any, req: Request): Promise<Response> {
   const authHeader = req.headers.get("Authorization") || "";
-  const jwt = authHeader.replace(/^Bearer\\s+/i, "");
+  const jwt = authHeader.replace(/^Bearer\s+/i, "");
   if (!jwt) return reply({ error: "Sesi administrator tidak ditemukan." }, 401);
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -139,13 +139,13 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
   if (!folderId) return reply({ error: "GOOGLE_DRIVE_FOLDER_ID belum diatur." }, 503);
   const token = await getGoogleAccessToken();
   const safeName = receiptNo.replace(/[^A-Za-z0-9_-]/g, "_") + ".pdf";
-  const bytes = Uint8Array.from(atob(pdfBase64.replace(/^data:application\\/pdf;base64,/, "")), c => c.charCodeAt(0));
+  const bytes = Uint8Array.from(atob(pdfBase64.replace(/^data:application\/pdf;base64,/, "")), c => c.charCodeAt(0));
   const boundary = "receipt_" + crypto.randomUUID();
   const multipart = new Blob([
-    "--" + boundary + "\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n",
+    "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
     JSON.stringify({ name: safeName, parents: [folderId] }),
-    "\\r\\n--" + boundary + "\\r\\nContent-Type: application/pdf\\r\\n\\r\\n",
-    bytes, "\\r\\n--" + boundary + "--",
+    "\r\n--" + boundary + "\r\nContent-Type: application/pdf\r\n\r\n",
+    bytes, "\r\n--" + boundary + "--",
   ]);
   const upload = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
     method: "POST",
