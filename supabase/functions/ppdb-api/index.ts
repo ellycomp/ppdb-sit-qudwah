@@ -21,6 +21,15 @@ Deno.serve(async (req) => {
     if (body?.action === "get_receipt_pdf") {
       return await getReceiptPdf(body, req);
     }
+    if (body?.action === "staff_list") {
+      return await staffList(req);
+    }
+    if (body?.action === "staff_save") {
+      return await staffSave(body, req);
+    }
+    if (body?.action === "staff_delete") {
+      return await staffDelete(body, req);
+    }
     const data = body?.data ?? {};
     const student = data["DATA CALON SISWA"] ?? {};
     const name = String(student.nama ?? "").trim();
