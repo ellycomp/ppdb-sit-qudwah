@@ -154,6 +154,9 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
   let decodedPdf: string;
   try { decodedPdf = atob(normalizedBase64); }
   catch (_) { return reply({ error: "Isi PDF gagal didekode. Silakan muat ulang halaman dan buat kwitansi kembali." }, 400); }
+  if (decodedPdf.length < 1000 || decodedPdf.slice(0, 5) !== "%PDF-") {
+    return reply({ error: "PDF yang diterima kosong atau bukan dokumen PDF yang valid (" + decodedPdf.length + " byte)." }, 400);
+  }
   const bytes = Uint8Array.from(decodedPdf, c => c.charCodeAt(0));
   const boundary = "receipt_" + crypto.randomUUID();
   const multipart = new Blob([
