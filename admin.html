@@ -280,7 +280,7 @@ async function savePayment(){
    method:"POST",
    headers:{
     "Content-Type":"application/json",
-    "apikey":SUPABASE_ANON_KEY,
+    "apikey":SUPABASE_PUBLISHABLE_KEY,
     "Authorization":"Bearer "+accessToken
    },
    body:JSON.stringify({action:"save_receipt",data:payloadWithNumber(payload,number),pdfBase64:pdfDataUri})
