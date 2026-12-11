@@ -59,7 +59,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(
 </div>
 <section id="paymentPanel" class="hidden">
 <div class="card">
-<div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Buat Kwitansi Pembayaran</h2><button class="secondary" onclick="closePayments()">KEMBALI</button></div>
+<div class="card"><h2>Daftar Petugas & Tanda Tangan</h2><p class="muted">Daftarkan nama petugas dan unggah gambar tanda tangannya satu kali. Setelah tersimpan, petugas dapat dipilih saat membuat kwitansi.</p><div class="data-grid"><div><label for="staffName">Nama petugas</label><input id="staffName" placeholder="Nama lengkap petugas"></div><div><label for="staffSignature">Upload tanda tangan (PNG/JPG, maks. 1 MB)</label><input id="staffSignature" type="file" accept="image/png,image/jpeg"></div></div><div class="toolbar" style="margin-top:12px"><button id="saveStaffBtn" onclick="saveStaff()">SIMPAN PETUGAS & TANDA TANGAN</button><button class="secondary" onclick="loadStaff()">MUAT ULANG DAFTAR</button></div><div id="staffMessage" class="message"></div><div id="staffList" class="muted"></div></div><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Buat Kwitansi Pembayaran</h2><button class="secondary" onclick="closePayments()">KEMBALI</button></div>
 <div class="data-grid">
 <div><label for="payStudent">Calon siswa</label><select id="payStudent"><option value="">Pilih calon siswa</option></select></div>
 <div><label for="payDate">Tanggal pembayaran</label><input id="payDate" type="date"></div>
@@ -70,7 +70,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(
 <div><label for="payDiscount">Diskon (%)</label><input id="payDiscount" type="number" min="0" max="100" step="0.01" value="0"></div>
 <div><label for="payAmount">Dibayar sekarang (Rp)</label><input id="payAmount" type="number" min="1" step="1" placeholder="Nominal pembayaran"></div>
 <div id="installmentWrap"><label for="payInstallment">Cicilan ke-</label><input id="payInstallment" type="number" min="1" step="1" value="1"></div>
-<div><label for="payReceiver">Nama petugas penerima</label><input id="payReceiver" placeholder="Nama bendahara/petugas"></div>
+<div><label for="payReceiver">Nama petugas penerima</label><select id="payReceiver"><option value="">Pilih petugas penerima</option></select></div>
 </div>
 <label for="payNote">Catatan</label><input id="payNote" placeholder="Catatan tambahan (opsional)">
 <div id="paymentSummary" class="detail" style="margin-top:14px">Pilih siswa dan isi tagihan untuk menghitung pembayaran.</div>
@@ -85,7 +85,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(
 const SUPABASE_URL="https://krctodqnijlmhochsvxm.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-let registrations=[];
+let registrations=[]; let receiptStaff=[];
 const $=id=>document.getElementById(id);
 function message(id,text,kind=""){const el=$(id);el.textContent=text;el.className="message "+kind;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -106,7 +106,34 @@ $("loginForm").addEventListener("submit",async e=>{
 
 let selectedPayments=[];
 let currentSummary={paid:0,count:0};
-const money=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
+const money=n=>"Rp "+Number(n||0).toLocaleString("id-ID");\nasync function staffApi(action,extra={}) {
+ const {data,error}=await db.auth.getSession(); if(error) throw error;
+ const token=data?.session?.access_token; if(!token) throw new Error("Sesi administrator berakhir.");
+ const res=await fetch(SUPABASE_URL+"/functions/v1/ppdb-api",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+token},body:JSON.stringify({action,...extra})});
+ const out=await res.json(); if(!res.ok) throw new Error(out.error||"Permintaan petugas gagal."); return out;
+}
+async function loadStaff() {
+ try {
+  const out=await staffApi("staff_list"); receiptStaff=out.staff||[];
+  const sel=$("payReceiver"),old=sel.value;
+  sel.innerHTML='<option value="">Pilih petugas penerima</option>'+receiptStaff.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.nama)+'</option>').join("");
+  if(receiptStaff.some(x=>x.id===old)) sel.value=old;
+  $("staffList").innerHTML=receiptStaff.map(x=>'<div style="display:flex;align-items:center;gap:12px;margin:8px 0"><b>'+esc(x.nama)+'</b><img src="'+x.signatureData+'" style="max-width:140px;max-height:50px;object-fit:contain"></div>').join("")||"Belum ada petugas terdaftar.";
+  message("staffMessage",receiptStaff.length+" petugas berhasil dimuat.","ok");
+ } catch(err) { message("staffMessage",err.message,"error"); }
+}
+async function saveStaff() {
+ const btn=$("saveStaffBtn");btn.disabled=true;
+ try {
+  const name=$("staffName").value.trim(),file=$("staffSignature").files?.[0];
+  if(name.length<2||!file) throw new Error("Isi nama petugas dan pilih gambar tanda tangan.");
+  if(!["image/png","image/jpeg"].includes(file.type)||file.size>1048576) throw new Error("Gunakan PNG/JPG maksimal 1 MB.");
+  const signatureData=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file);});
+  const out=await staffApi("staff_save",{nama:name,signatureData});
+  $("staffName").value="";$("staffSignature").value="";await loadStaff();message("staffMessage",out.message,"ok");
+ } catch(err) { message("staffMessage",err.message,"error"); } finally {btn.disabled=false;}
+}
+
 function openPayments(){
  $("paymentPanel").classList.remove("hidden");
  $("dashboard").querySelector(".stats").classList.add("hidden");
@@ -270,9 +297,9 @@ async function savePayment(){
   if(!payload.tanggal_pembayaran)throw new Error("Tanggal pembayaran wajib diisi.");
   if(!payload.keperluan)throw new Error("Keperluan pembayaran wajib diisi.");
   const previewRow={...payload,nomor_kwitansi:number};
-  const receiver=$( "payReceiver").value.trim();
+  const selectedStaff=receiptStaff.find(x=>x.id===$("payReceiver").value);\n  if(!selectedStaff)throw new Error("Pilih petugas penerima yang sudah terdaftar.");\n  const receiver=selectedStaff.nama; const receiverSignature=selectedStaff.signatureData;
   message("paymentMessage","Membuat PDF kwitansi dan menyimpan ke Google Drive…");
-  const pdfDataUri=await createReceiptPdfDataUri(student,previewRow,{receiver});
+  const pdfDataUri=await createReceiptPdfDataUri(student,previewRow,{receiver,receiverSignature});
   const {data:sessionData,error:sessionError}=await db.auth.getSession();
   if(sessionError)throw sessionError;
   const accessToken=sessionData?.session?.access_token;
@@ -294,7 +321,7 @@ async function savePayment(){
   const row=result.payment;
   await loadPaymentHistory();
   if(receiptWindow&&!receiptWindow.closed){
-   printReceipt(student,row,{receiver},receiptWindow);
+   printReceipt(student,row,{receiver,receiverSignature},receiptWindow);
    message("paymentMessage","Pembayaran tersimpan. PDF kwitansi sudah disimpan di Google Drive dan siap dibagikan melalui WhatsApp.","ok");
   }else{
    message("paymentMessage","Pembayaran tersimpan dan PDF kwitansi sudah masuk Google Drive. Browser memblokir jendela cetak; buka riwayat untuk membagikan PDF.","ok");
