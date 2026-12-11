@@ -292,7 +292,17 @@ async function savePayment(){
   }
  }catch(err){
   if(receiptWindow&&!receiptWindow.closed)receiptWindow.close();
-  message("paymentMessage",err.message||"Gagal menyimpan pembayaran.","error");
+  let detail=err.message||"Gagal menyimpan pembayaran.";
+  try{
+   if(err.context){
+    const body=await err.context.clone().json();
+    detail=body.error||body.message||detail;
+   }else if(err.response){
+    const body=await err.response.clone().json();
+    detail=body.error||body.message||detail;
+   }
+  }catch(_){}
+  message("paymentMessage",detail,"error");
  }
  finally{btn.disabled=false;}
 }
