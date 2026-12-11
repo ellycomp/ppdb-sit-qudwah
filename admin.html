@@ -110,6 +110,7 @@ function openPayments(){
  $("dashboard").querySelector(".stats").classList.add("hidden");
  $("dashboard").querySelector(".card").classList.add("hidden");
  populatePaymentStudents();
+ loadPaymentHistory();
 }
 function closePayments(){
  $("paymentPanel").classList.add("hidden");
@@ -123,12 +124,14 @@ function populatePaymentStudents(){
 }
 async function loadPaymentHistory(){
  const id=$("payStudent").value;
- if(!id){$("paymentHistory").textContent="Pilih siswa untuk melihat riwayat.";return;}
- const {data:rows,error}=await db.from("pembayaran").select("*").eq("pendaftaran_id",id).order("created_at",{ascending:false});
+ const {data:rows,error}=await db.from("pembayaran").select("*").order("created_at",{ascending:false});
  if(error){$("paymentHistory").textContent="Gagal memuat riwayat: "+error.message;return;}
- selectedPayments=rows||[];
- currentSummary={paid:selectedPayments.reduce((s,r)=>s+Number(r.jumlah||0),0),count:selectedPayments.length};
- $("paymentHistory").innerHTML=selectedPayments.length?'<table><thead><tr><th>Tanggal</th><th>No. Kwitansi</th><th>Jenis</th><th>Dibayar</th><th>Akumulasi</th><th>Sisa</th><th>Tindakan</th></tr></thead><tbody>'+selectedPayments.map(r=>'<tr><td>'+esc(r.tanggal_pembayaran||"—")+'</td><td>'+esc(r.nomor_kwitansi||"—")+'</td><td>'+esc(r.jenis_pembayaran)+'</td><td>'+money(r.jumlah)+'</td><td>'+money(r.akumulasi_dibayar)+'</td><td>'+money(r.sisa_tagihan)+'</td><td><button class="delete" type="button" onclick="deleteReceipt(\''+esc(r.id)+'\')">HAPUS</button></td></tr>').join("")+'</tbody></table>':'Belum ada riwayat pembayaran.';
+ const allRows=rows||[];
+ const visibleRows=id?allRows.filter(r=>r.pendaftaran_id===id):allRows;
+ selectedPayments=visibleRows;
+ const studentById=new Map(registrations.map(s=>[s.id,s]));
+ currentSummary={paid:id?visibleRows.reduce((s,r)=>s+Number(r.jumlah||0),0):0,count:id?visibleRows.length:0};
+ $("paymentHistory").innerHTML=visibleRows.length?'<table><thead><tr><th>Tanggal</th><th>Nama siswa</th><th>No. Kwitansi</th><th>Jenis</th><th>Dibayar</th><th>Akumulasi</th><th>Sisa</th><th>Tindakan</th></tr></thead><tbody>'+visibleRows.map(r=>{const st=studentById.get(r.pendaftaran_id);return '<tr><td>'+esc(r.tanggal_pembayaran||"—")+'</td><td>'+esc(st?.nama_calon_siswa||"Data siswa")+'</td><td>'+esc(r.nomor_kwitansi||"—")+'</td><td>'+esc(r.jenis_pembayaran)+'</td><td>'+money(r.jumlah)+'</td><td>'+money(r.akumulasi_dibayar)+'</td><td>'+money(r.sisa_tagihan)+'</td><td><button class="delete" type="button" onclick="deleteReceipt(\\''+esc(r.id)+'\\')">HAPUS</button></td></tr>';}).join("")+'</tbody></table>':'Belum ada riwayat pembayaran.';
  updatePaymentSummary();
 }
 async function deleteReceipt(paymentId){
