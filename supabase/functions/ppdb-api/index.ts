@@ -202,11 +202,20 @@ async function getReceiptPdf(body: any, req: Request): Promise<Response> {
     .select("url_pdf,nomor_kwitansi").eq("id", paymentId).single();
   if (error || !payment) return reply({ error: "Data kwitansi tidak ditemukan." }, 404);
   const urlText = String(payment.url_pdf || "");
-  const match = urlText.match(/\/file\/d\/([A-Za-z0-9_-]+)/) || urlText.match(/[?&]id=([A-Za-z0-9_-]+)/);
-  if (!match?.[1]) return reply({ error: "File PDF kwitansi belum tersimpan di Google Drive." }, 404);
+  let driveFileId = "";
+  try {
+    const parsedUrl = new URL(urlText);
+    const pathParts = parsedUrl.pathname.split("/").filter(Boolean);
+    const fileIndex = pathParts.indexOf("d");
+    if (pathParts.includes("file") && fileIndex >= 0) driveFileId = pathParts[fileIndex + 1] || "";
+    if (!driveFileId) driveFileId = parsedUrl.searchParams.get("id") || "";
+  } catch (_) {
+    driveFileId = "";
+  }
+  if (!driveFileId) return reply({ error: "File PDF kwitansi belum tersimpan di Google Drive." }, 404);
 
   const token = await getGoogleAccessToken();
-  const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(match[1]) + "?alt=media", {
+  const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFileId) + "?alt=media", {
     headers: { Authorization: "Bearer " + token },
   });
   if (!response.ok) throw new Error("Gagal mengambil PDF dari Google Drive: " + await response.text());
