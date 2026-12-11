@@ -6,6 +6,7 @@
 <title>Panel Admin PPDB | SIT Qudwah</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 :root{--green:#075c3b;--green2:#087447;--orange:#f28c28;--ink:#173c30;--muted:#71877d;--bg:#eef5f0;--line:#dce9df}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
@@ -240,14 +241,27 @@ async function savePayment(){
   const payload={pendaftaran_id:student.id,nomor_kwitansi:number,jenis_pembayaran:type,jumlah:v.amount,diskon_persen:v.pct,keterangan:$("payNote").value.trim(),nama_pembayar:payer,tanggal_pembayaran:$("payDate").value,keperluan:$("payPurpose").value.trim(),tagihan_awal:v.bill,nominal_potongan:v.discount,tagihan_bersih:v.net,akumulasi_dibayar:v.acc,sisa_tagihan:v.remaining,cicilan_ke:type==="Angsuran"?Number($("payInstallment").value||1):0,unit_pendidikan:student.unit_pendidikan};
   if(!payload.tanggal_pembayaran)throw new Error("Tanggal pembayaran wajib diisi.");
   if(!payload.keperluan)throw new Error("Keperluan pembayaran wajib diisi.");
-  const {data:row,error}=await db.from("pembayaran").insert(payload).select("*").single();
+  const previewRow={...payload,nomor_kwitansi:number};
+  const receiver=$( "payReceiver").value.trim();
+  message("paymentMessage","Membuat PDF kwitansi dan menyimpan ke Google Drive…");
+  const pdfDataUri=await createReceiptPdfDataUri(student,previewRow,{receiver});
+  const {data:sessionData,error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+  const accessToken=sessionData?.session?.access_token;
+  if(!accessToken)throw new Error("Sesi administrator berakhir. Silakan login kembali.");
+  const {data:result,error}=await db.functions.invoke("ppdb-api",{
+   body:{action:"save_receipt",data:payloadWithNumber(payload,number),pdfBase64:pdfDataUri},
+   headers:{Authorization:"Bearer "+accessToken}
+  });
   if(error)throw error;
+  if(result?.error)throw new Error(result.error);
+  const row=result.payment;
   await loadPaymentHistory();
   if(receiptWindow&&!receiptWindow.closed){
-   printReceipt(student,row,{receiver:$("payReceiver").value.trim()},receiptWindow);
-   message("paymentMessage","Pembayaran tersimpan. Kwitansi dibuka untuk dicetak.","ok");
+   printReceipt(student,row,{receiver},receiptWindow);
+   message("paymentMessage","Pembayaran tersimpan. PDF kwitansi sudah disimpan di Google Drive dan siap dibagikan melalui WhatsApp.","ok");
   }else{
-   message("paymentMessage","Pembayaran tersimpan dan sudah masuk riwayat. Browser memblokir jendela kwitansi; izinkan pop-up untuk situs ini, lalu buka kwitansi dari riwayat.","error");
+   message("paymentMessage","Pembayaran tersimpan dan PDF kwitansi sudah masuk Google Drive. Browser memblokir jendela cetak; buka riwayat untuk membagikan PDF.","ok");
   }
  }catch(err){
   if(receiptWindow&&!receiptWindow.closed)receiptWindow.close();
@@ -261,8 +275,31 @@ function printReceipt(student,row,extra,targetWindow){
  const html='<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+esc(row.nomor_kwitansi)+'</title><style>body{font:14px Arial,sans-serif;color:#173c30;margin:25px}main{max-width:760px;margin:auto;border:1px solid #bbb;padding:28px}header{text-align:center;border-bottom:3px double #075c3b;padding-bottom:12px}h1{margin:0;color:#075c3b;font-size:22px}header p{margin:5px}.no{text-align:right;margin:15px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd}td:first-child{width:42%}.total{font-weight:bold;font-size:16px}.sign{display:flex;justify-content:space-between;margin-top:55px;text-align:center}.sign div{width:40%}.foot{text-align:center;font-size:11px;margin-top:35px}@media print{body{margin:0}main{border:0}}</style></head><body><main><header><h1>SEKOLAH ISLAM TERPADU QUdwah</h1><p>SUNGAI RENGIT</p><p>KWITANSI PEMBAYARAN PESERTA DIDIK BARU</p></header><div class="no">Nomor Kwitansi: <b>'+esc(row.nomor_kwitansi)+'</b></div><h2 style="text-align:center">KWITANSI</h2><table>'+[
 ["Telah diterima dari",row.nama_pembayar],["Nama calon siswa",student.nama_calon_siswa],["Unit pendidikan",student.unit_pendidikan],["Nomor pendaftaran",student.nomor_pendaftaran],["Keperluan",row.keperluan],["Jenis pembayaran",row.jenis_pembayaran],["Tagihan awal",fmt(row.tagihan_awal)],["Diskon ("+row.diskon_persen+"%)",fmt(row.nominal_potongan)],["Tagihan setelah diskon",fmt(row.tagihan_bersih)],["Jumlah dibayarkan",fmt(row.jumlah)],["Akumulasi pembayaran",fmt(row.akumulasi_dibayar)],["Sisa tagihan",fmt(row.sisa_tagihan)],["Tanggal",stamp],["Cicilan ke",row.jenis_pembayaran==="Angsuran"?row.cicilan_ke:"—"]
 ].map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join("")+'</table><p><b>Terbilang:</b> '+esc(numberWords(row.jumlah))+' rupiah</p><p><b>Catatan:</b> '+esc(row.keterangan||"—")+'</p><div class="sign"><div>'+esc(row.nama_pembayar)+'<br><br><br>Orang Tua / Pembayar</div><div>Sungai Rengit, '+stamp+'<br>'+esc(extra.receiver||"Petugas Penerima")+'<br><br><br>Petugas Penerima</div></div><p class="foot">Kwitansi ini merupakan bukti penerimaan pembayaran setelah ditandatangani petugas.</p></main><script>window.onload=()=>window.print();<\/script></body></html>';
- const w=targetWindow;if(!w||w.closed)throw new Error("Jendela kwitansi tidak tersedia.");w.document.open();w.document.write(html);w.document.close();
+ if(targetWindow){if(targetWindow.closed)throw new Error("Jendela kwitansi tidak tersedia.");targetWindow.document.open();targetWindow.document.write(html);targetWindow.document.close();}
+ return html;
 }
+function payloadWithNumber(payload,number){return {...payload,nomor_kwitansi:number};}
+async function createReceiptPdfDataUri(student,row,extra){
+ if(typeof html2pdf==="undefined")throw new Error("Modul pembuat PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.");
+ const html=printReceipt(student,row,extra,null);
+ const parsed=new DOMParser().parseFromString(html,"text/html");
+ const source=parsed.querySelector("main");
+ if(!source)throw new Error("Isi kwitansi tidak dapat disiapkan menjadi PDF.");
+ const wrapper=document.createElement("div");
+ wrapper.style.cssText="position:fixed;left:-10000px;top:0;width:190mm;background:#fff;color:#173c30;padding:8mm;font:14px Arial,sans-serif";
+ wrapper.appendChild(source.cloneNode(true));
+ document.body.appendChild(wrapper);
+ try{
+  const dataUri=await html2pdf().set({
+   margin:0, image:{type:"jpeg",quality:0.96},
+   html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+   jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}
+  }).from(wrapper).outputPdf("datauristring");
+  if(!dataUri||!dataUri.startsWith("data:application/pdf"))throw new Error("PDF kwitansi gagal dibuat.");
+  return dataUri;
+ }finally{wrapper.remove();}
+}
+
 function numberWords(n){
  const words=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
  n=Math.floor(Number(n)||0);if(n<12)return words[n];if(n<20)return numberWords(n-10)+" belas";if(n<100)return numberWords(Math.floor(n/10))+" puluh "+numberWords(n%10);if(n<200)return "seratus "+numberWords(n-100);if(n<1000)return numberWords(Math.floor(n/100))+" ratus "+numberWords(n%100);if(n<2000)return "seribu "+numberWords(n-1000);if(n<1000000)return numberWords(Math.floor(n/1000))+" ribu "+numberWords(n%1000);if(n<1000000000)return numberWords(Math.floor(n/1000000))+" juta "+numberWords(n%1000000);return String(n);
