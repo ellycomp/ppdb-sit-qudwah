@@ -279,6 +279,81 @@ async function deleteReceipt(body: any, req: Request): Promise<Response> {
   return reply({ ok: true, message: "Kwitansi " + payment.nomor_kwitansi + " berhasil dihapus." });
 }
 
+
+async function adminDb(req: Request) {
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!jwt) throw new Error("Sesi administrator tidak ditemukan.");
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supabase.auth.getUser(jwt);
+  if (error || !data.user) throw new Error("Sesi login tidak valid.");
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+  if (profile?.role !== "admin") throw new Error("Akses administrator ditolak.");
+  return supabase;
+}
+async function staffList(req: Request): Promise<Response> {
+  const supabase = await adminDb(req);
+  const { data, error } = await supabase.from("petugas_penerima").select("id,nama,drive_file_id").order("nama");
+  if (error) throw error;
+  const token = await getGoogleAccessToken();
+  const staff = [];
+  for (const row of data || []) {
+    const file = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(row.drive_file_id) + "?alt=media", { headers: { Authorization: "Bearer " + token } });
+    if (!file.ok) throw new Error("Gagal membaca tanda tangan " + row.nama + " dari Google Drive.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+    staff.push({ id: row.id, nama: row.nama, signatureData: "data:" + (file.headers.get("content-type") || "image/png") + ";base64," + btoa(binary) });
+  }
+  return reply({ ok: true, staff });
+}
+async function staffSave(body: any, req: Request): Promise<Response> {
+  const supabase = await adminDb(req);
+  const name = String(body?.nama || "").trim();
+  const imageData = String(body?.signatureData || "");
+  if (name.length < 2 || name.length > 120) return reply({ error: "Nama petugas wajib diisi (2–120 karakter)." }, 400);
+  const match = imageData.match(/^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return reply({ error: "Tanda tangan harus berupa gambar PNG atau JPG." }, 400);
+  const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+  if (!bytes.length || bytes.length > 1024 * 1024) return reply({ error: "Ukuran tanda tangan maksimal 1 MB." }, 400);
+  const folderId = Deno.env.get("GOOGLE_DRIVE_FOLDER_ID");
+  if (!folderId) return reply({ error: "Folder Google Drive belum dikonfigurasi." }, 503);
+  const token = await getGoogleAccessToken();
+  const mime = match[1], ext = mime === "image/png" ? "png" : "jpg";
+  const boundary = "staff_" + crypto.randomUUID();
+  const multipart = new Blob([
+    "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
+    JSON.stringify({ name: "TANDA_TANGAN_PETUGAS_" + name.replace(/[^A-Za-z0-9_-]/g, "_") + "." + ext, parents: [folderId] }),
+    "\r\n--" + boundary + "\r\nContent-Type: " + mime + "\r\n\r\n",
+    bytes, "\r\n--" + boundary + "--",
+  ]);
+  const upload = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart,
+  });
+  const uploaded = await upload.json();
+  if (!upload.ok) throw new Error("Upload tanda tangan gagal: " + (uploaded.error?.message || upload.status));
+  const { data, error } = await supabase.from("petugas_penerima").insert({ nama: name, drive_file_id: uploaded.id }).select("id,nama").single();
+  if (error) {
+    await fetch("https://www.googleapis.com/drive/v3/files/" + uploaded.id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+    throw error;
+  }
+  return reply({ ok: true, staff: data, message: "Petugas dan tanda tangannya berhasil disimpan." });
+}
+async function staffDelete(body: any, req: Request): Promise<Response> {
+  const supabase = await adminDb(req);
+  const id = String(body?.id || "");
+  if (!id) return reply({ error: "ID petugas tidak ditemukan." }, 400);
+  const { data: row, error } = await supabase.from("petugas_penerima").select("id,drive_file_id,nama").eq("id", id).single();
+  if (error || !row) return reply({ error: "Petugas tidak ditemukan." }, 404);
+  const token = await getGoogleAccessToken();
+  const removed = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(row.drive_file_id), { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+  if (!removed.ok && removed.status !== 404) throw new Error("Gagal menghapus tanda tangan dari Google Drive.");
+  const { error: delError } = await supabase.from("petugas_penerima").delete().eq("id", id);
+  if (delError) throw delError;
+  return reply({ ok: true, message: "Petugas " + row.nama + " dihapus." });
+}
+
 async function getGoogleAccessToken(): Promise<string> {
   const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
   const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
