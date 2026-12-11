@@ -22,7 +22,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.stat{background:#f5faf6;border:1px solid var(--line);border-radius:11px;padding:15px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;color:var(--green);margin-top:5px}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:750px}th,td{padding:12px 10px;border-bottom:1px solid #e8efe9;text-align:left;font-size:13px;vertical-align:top}th{background:#f4f8f4;color:var(--green)}
 .badge{display:inline-block;border-radius:20px;padding:5px 9px;background:#fff3d8;color:#946600;font-size:11px}.badge.accept{background:#e3f6eb;color:#16804a}.badge.reject{background:#fde8e8;color:#a52b2b}
-.action{display:flex;gap:6px;flex-wrap:wrap}.action button{padding:8px 10px;font-size:11px}.detail{background:#f7faf7;border:1px solid var(--line);border-radius:10px;padding:15px;margin-top:15px;overflow-wrap:anywhere}.detail pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5}
+.action{display:flex;gap:6px;flex-wrap:wrap}.action button{padding:8px 10px;font-size:11px}.detail{background:#f7faf7;border:1px solid var(--line);border-radius:10px;padding:15px;margin-top:15px;overflow-wrap:anywhere}.detail pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5}.data-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.data-group{border:1px solid var(--line);border-radius:9px;padding:12px;background:#fff}.data-group h4{margin:0 0 9px;color:var(--green);font-size:13px}.data-row{font-size:12px;line-height:1.45;padding:5px 0;border-bottom:1px solid #edf2ed}.data-row b{display:block;color:var(--muted);font-size:11px}.action .edit{background:#087447}.action .delete{background:#b83b3b}
 @media(max-width:600px){.wrap{padding:14px 10px}.card{padding:16px}.stats{grid-template-columns:1fr 1fr}.head h1{font-size:17px}}
 </style>
 </head>
@@ -99,9 +99,25 @@ function renderRows(){
 $("search").addEventListener("input",renderRows);
 function showDetail(id){
  const item=registrations.find(x=>x.id===id);if(!item)return;
+ const groups=Object.entries(item.data||{}).map(([section,fields])=>{
+  if(!fields||typeof fields!=="object")return "";
+  const rows=Object.entries(fields).map(([key,value])=>{
+   const label=key.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+   const val=Array.isArray(value)?value.join(", "):value;
+   return val===null||val===undefined||val===""?"":'<div class="data-row"><b>'+esc(label)+'</b>'+esc(val)+'</div>';
+  }).join("");
+  return rows?'<div class="data-group"><h4>'+esc(section)+'</h4>'+rows+'</div>':"";
+ }).join("");
  $("detail").classList.remove("hidden");
- $("detail").innerHTML='<b>Rincian pendaftaran: '+esc(item.nomor_pendaftaran)+'</b><p>Nama: '+esc(item.nama_calon_siswa)+'</p><p>Unit: '+esc(item.unit_pendidikan)+'</p><p>Status: '+esc(item.status)+'</p><h3>Data formulir</h3><pre>'+esc(JSON.stringify(item.data,null,2))+'</pre><h3>Dokumen</h3>'+((item.dokumen||[]).map(f=>'<p><a target="_blank" rel="noopener" href="'+esc(f.url)+'">'+esc(f.name)+'</a></p>').join("")||"<p>Belum ada dokumen.</p>");
+ $("detail").innerHTML='<b>Rincian pendaftaran: '+esc(item.nomor_pendaftaran)+'</b><p>Nama: '+esc(item.nama_calon_siswa)+'</p><p>Unit: '+esc(item.unit_pendidikan)+'</p><p>Status: '+esc(item.status)+'</p><h3>Data formulir</h3><div class="data-grid">'+groups+'</div><h3>Dokumen</h3>'+((item.dokumen||[]).map(x=>'<p><a target="_blank" rel="noopener" href="'+esc(x.url)+'">'+esc(x.name)+'</a></p>').join("")||"<p>Belum ada dokumen.</p>");
  $("detail").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function editRegistration(id){window.location.href="./index.html?edit="+encodeURIComponent(id);}
+async function deleteRegistration(id){
+ const item=registrations.find(x=>x.id===id);if(!item)return;
+ if(!confirm("Hapus permanen "+item.nomor_pendaftaran+" atas nama "+item.nama_calon_siswa+"?"))return;
+ try{const {error}=await db.from("pendaftaran").delete().eq("id",id);if(error)throw error;$("detail").classList.add("hidden");await loadRegistrations();message("listMessage","Data pendaftaran berhasil dihapus.","ok");}
+ catch(err){alert("Gagal menghapus data: "+(err.message||"Periksa izin DELETE dan RLS."));}
 }
 async function changeStatus(id){
  const item=registrations.find(x=>x.id===id);if(!item)return;
