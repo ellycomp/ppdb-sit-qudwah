@@ -338,12 +338,20 @@ async function createReceiptPdfDataUri(student,row,extra){
  wrapper.appendChild(source.cloneNode(true));
  document.body.appendChild(wrapper);
  try{
-  const dataUri=await html2pdf().set({
+  const pdfBlob=await html2pdf().set({
    margin:0, image:{type:"jpeg",quality:0.96},
    html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}
-  }).from(wrapper).outputPdf("datauristring");
-  if(!dataUri||!dataUri.startsWith("data:application/pdf"))throw new Error("PDF kwitansi gagal dibuat.");
+  }).from(wrapper).outputPdf("blob");
+  if(!pdfBlob||pdfBlob.size<1000)throw new Error("PDF kwitansi kosong atau terlalu kecil ("+(pdfBlob?.size||0)+" byte).");
+  if(pdfBlob.type&&pdfBlob.type!=="application/pdf")throw new Error("Format hasil PDF tidak valid: "+pdfBlob.type);
+  const dataUri=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(String(reader.result||""));
+   reader.onerror=()=>reject(new Error("Gagal membaca hasil PDF."));
+   reader.readAsDataURL(pdfBlob);
+  });
+  if(!dataUri.startsWith("data:application/pdf;base64,"))throw new Error("Konversi PDF ke Base64 gagal.");
   return dataUri;
  }finally{wrapper.remove();}
 }
