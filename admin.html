@@ -200,7 +200,9 @@ function updatePaymentSummary(){
  $("paymentSummary").innerHTML='<div class="data-grid"><div><b>Tagihan awal</b><br>'+money(v.bill)+'</div><div><b>Potongan ('+v.pct+'%)</b><br>'+money(v.discount)+'</div><div><b>Tagihan bersih</b><br>'+money(v.net)+'</div><div><b>Pembayaran sebelumnya</b><br>'+money(v.paid)+'</div><div><b>Akumulasi setelah transaksi</b><br>'+money(v.acc)+'</div><div><b>Sisa tagihan</b><br>'+money(v.remaining)+'</div></div>'+(status?'<p class="message error">'+esc(status)+'</p>':"");
 }
 async function savePayment(){
- const btn=$("savePaymentBtn");btn.disabled=true;message("paymentMessage","Memvalidasi dan menyimpan pembayaran…");
+ const btn=$("savePaymentBtn");btn.disabled=true;
+ const receiptWindow=window.open("about:blank","_blank");
+ message("paymentMessage","Memvalidasi dan menyimpan pembayaran…");
  try{
   const student=registrations.find(x=>x.id===$("payStudent").value);if(!student)throw new Error("Pilih calon siswa terlebih dahulu.");
   const v=paymentNumbers(),type=$("payType").value;
@@ -217,19 +219,26 @@ async function savePayment(){
   if(!payload.keperluan)throw new Error("Keperluan pembayaran wajib diisi.");
   const {data:row,error}=await db.from("pembayaran").insert(payload).select("*").single();
   if(error)throw error;
-  message("paymentMessage","Pembayaran tersimpan. Kwitansi siap dicetak.","ok");
-  printReceipt(student,row,{receiver:$("payReceiver").value.trim()});
   await loadPaymentHistory();
- }catch(err){message("paymentMessage",err.message||"Gagal menyimpan pembayaran.","error");}
+  if(receiptWindow&&!receiptWindow.closed){
+   printReceipt(student,row,{receiver:$("payReceiver").value.trim()},receiptWindow);
+   message("paymentMessage","Pembayaran tersimpan. Kwitansi dibuka untuk dicetak.","ok");
+  }else{
+   message("paymentMessage","Pembayaran tersimpan dan sudah masuk riwayat. Browser memblokir jendela kwitansi; izinkan pop-up untuk situs ini, lalu buka kwitansi dari riwayat.","error");
+  }
+ }catch(err){
+  if(receiptWindow&&!receiptWindow.closed)receiptWindow.close();
+  message("paymentMessage",err.message||"Gagal menyimpan pembayaran.","error");
+ }
  finally{btn.disabled=false;}
 }
-function printReceipt(student,row,extra){
+function printReceipt(student,row,extra,targetWindow){
  const details=student.data||{},father=details["DATA AYAH KANDUNG"]||{},mother=details["DATA IBU KANDUNG"]||{},guardian=details["DATA WALI"]||{};
  const fmt=money,stamp=new Date(row.tanggal_pembayaran+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"});
  const html='<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+esc(row.nomor_kwitansi)+'</title><style>body{font:14px Arial,sans-serif;color:#173c30;margin:25px}main{max-width:760px;margin:auto;border:1px solid #bbb;padding:28px}header{text-align:center;border-bottom:3px double #075c3b;padding-bottom:12px}h1{margin:0;color:#075c3b;font-size:22px}header p{margin:5px}.no{text-align:right;margin:15px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd}td:first-child{width:42%}.total{font-weight:bold;font-size:16px}.sign{display:flex;justify-content:space-between;margin-top:55px;text-align:center}.sign div{width:40%}.foot{text-align:center;font-size:11px;margin-top:35px}@media print{body{margin:0}main{border:0}}</style></head><body><main><header><h1>SEKOLAH ISLAM TERPADU QUdwah</h1><p>SUNGAI RENGIT</p><p>KWITANSI PEMBAYARAN PESERTA DIDIK BARU</p></header><div class="no">Nomor Kwitansi: <b>'+esc(row.nomor_kwitansi)+'</b></div><h2 style="text-align:center">KWITANSI</h2><table>'+[
 ["Telah diterima dari",row.nama_pembayar],["Nama calon siswa",student.nama_calon_siswa],["Unit pendidikan",student.unit_pendidikan],["Nomor pendaftaran",student.nomor_pendaftaran],["Keperluan",row.keperluan],["Jenis pembayaran",row.jenis_pembayaran],["Tagihan awal",fmt(row.tagihan_awal)],["Diskon ("+row.diskon_persen+"%)",fmt(row.nominal_potongan)],["Tagihan setelah diskon",fmt(row.tagihan_bersih)],["Jumlah dibayarkan",fmt(row.jumlah)],["Akumulasi pembayaran",fmt(row.akumulasi_dibayar)],["Sisa tagihan",fmt(row.sisa_tagihan)],["Tanggal",stamp],["Cicilan ke",row.jenis_pembayaran==="Angsuran"?row.cicilan_ke:"—"]
 ].map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join("")+'</table><p><b>Terbilang:</b> '+esc(numberWords(row.jumlah))+' rupiah</p><p><b>Catatan:</b> '+esc(row.keterangan||"—")+'</p><div class="sign"><div>'+esc(row.nama_pembayar)+'<br><br><br>Orang Tua / Pembayar</div><div>Sungai Rengit, '+stamp+'<br>'+esc(extra.receiver||"Petugas Penerima")+'<br><br><br>Petugas Penerima</div></div><p class="foot">Kwitansi ini merupakan bukti penerimaan pembayaran setelah ditandatangani petugas.</p></main><script>window.onload=()=>window.print();<\/script></body></html>';
- const w=window.open("","_blank");if(!w)throw new Error("Popup diblokir. Izinkan pop-up untuk mencetak kwitansi.");w.document.write(html);w.document.close();
+ const w=targetWindow;if(!w||w.closed)throw new Error("Jendela kwitansi tidak tersedia.");w.document.open();w.document.write(html);w.document.close();
 }
 function numberWords(n){
  const words=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
