@@ -99,7 +99,7 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: userError } = await supabase.auth.getUser(jwt);
-  if (userError || !userData.user) return reply({ error: "Sesi login tidak valid." }, 401);
+  if (userError || !userData.user) return reply({ error: "Sesi login tidak valid: " + (userError?.message || "pengguna tidak ditemukan") }, 401);
   const { data: profile, error: profileError } = await supabase
     .from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
   if (profileError || profile?.role !== "admin") return reply({ error: "Akses administrator ditolak." }, 403);
@@ -190,7 +190,7 @@ async function deleteReceipt(body: any, req: Request): Promise<Response> {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: userError } = await supabase.auth.getUser(jwt);
-  if (userError || !userData.user) return reply({ error: "Sesi login tidak valid." }, 401);
+  if (userError || !userData.user) return reply({ error: "Sesi login tidak valid: " + (userError?.message || "pengguna tidak ditemukan") }, 401);
   const { data: profile, error: profileError } = await supabase
     .from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
   if (profileError || profile?.role !== "admin") return reply({ error: "Akses administrator ditolak." }, 403);
