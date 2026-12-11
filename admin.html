@@ -151,12 +151,13 @@ async function saveStaff() {
  } catch(err) { message("staffMessage",err.message,"error"); } finally {btn.disabled=false;}
 }
 
-function openPayments(){
+async function openPayments(){
  $("paymentPanel").classList.remove("hidden");
  $("dashboard").querySelector(".stats").classList.add("hidden");
  $("dashboard").querySelector(".card").classList.add("hidden");
  populatePaymentStudents();
- loadPaymentHistory();
+ await loadStaff();
+ await loadPaymentHistory();
 }
 function closePayments(){
  $("paymentPanel").classList.add("hidden");
