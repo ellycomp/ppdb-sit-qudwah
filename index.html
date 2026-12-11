@@ -195,7 +195,7 @@ function validateCurrent(){
  const s=sections[current];collectCurrent();
  for(const f of s.fields){
   const [type,key,label,required]=f;
-  if(!required)continue;
+  if(!required||(EDIT_ID&&type==="file"))continue;
   let val;
   if(type==="radio")val=document.querySelector(`[name="${key}"]:checked`)?.value;
   else if(type==="check")val=[...document.querySelectorAll(`[name="${key}"]:checked`)].length;
