@@ -32,6 +32,7 @@ textarea{min-height:80px;resize:vertical}input:focus,select:focus,textarea:focus
 .opt:has(input:checked){border-color:var(--blue);background:#eff8f1}.opt input{accent-color:var(--blue);margin-top:2px}
 .filebox{border:1px dashed #a9c6b3;border-radius:12px;padding:15px;background:#f8fcf8}
 .filebox input{width:100%;font-size:13px}.filehint{font-size:11px;color:var(--muted);margin-top:8px}
+.signature-box{border:1px solid #cbdccf;border-radius:12px;padding:10px;background:#f8fcf8}.signature-box canvas{display:block;width:100%;height:190px;background:#fff;border:1px dashed #8eaa98;border-radius:8px;touch-action:none;cursor:crosshair}.signature-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}.signature-hint{font-size:12px;color:var(--muted)}
 .nav{display:flex;justify-content:space-between;gap:10px;margin-top:20px}
 button{border:0;border-radius:10px;padding:13px 21px;font-weight:700;font-size:14px;cursor:pointer}
 .btn-secondary{background:#e8f0ea;color:var(--navy)}.btn-primary{background:linear-gradient(100deg,#f28c28,#e97812);color:#fff;box-shadow:0 5px 14px #f28c2825}.btn-primary:disabled{opacity:.55;cursor:wait}
@@ -117,6 +118,9 @@ const sections = [
   ["radio","jarak_kategori","Jarak Tempat Tinggal ke Sekolah",1,["Kurang dari 1 km","Lebih dari 1 km"]],
   ["number","jarak_km","Sebutkan (dalam kilometer)",0],["text","waktu_tempuh","Waktu Tempuh ke Sekolah (dalam jam : menit)",1],["number","saudara","Jumlah Saudara Kandung",1],
   ["file","pas_foto","Pas Foto",1],["file","scan_kk","Scan Kartu Keluarga",1],["file","scan_akta","Scan Akta Kelahiran",1]
+ ]},
+ {title:"PERSETUJUAN & TANDA TANGAN",desc:"Baca pernyataan berikut, lalu orang tua/wali membubuhkan tanda tangan langsung pada layar.",fields:[
+  ["signature","tanda_tangan_orang_tua","Tanda Tangan Orang Tua / Wali",1]
  ]}
 ];
 
@@ -138,6 +142,8 @@ function fieldHtml(f){
   input=`<div class="opts">${opts.map(v=>`<label class="opt"><input type="${type==="radio"?"radio":"checkbox"}" name="${key}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join("")}</div>`;
  }else if(type==="file"){
   input=`<div class="filebox"><input type="file" id="${key}" accept="image/*,.pdf" ${required?"required":""}><div class="filehint">Format foto atau PDF. Maksimal 8 MB per berkas.</div><div class="hint" id="${key}_name"></div></div>`;
+ }else if(type==="signature"){
+  input=`<div class="signature-box"><canvas id="parentSignature" aria-label="Area tanda tangan orang tua"></canvas><div class="signature-actions"><button type="button" class="btn-secondary" id="clearSignature">Hapus Tanda Tangan</button><span class="signature-hint">Gunakan jari, stylus, atau mouse untuk tanda tangan.</span></div></div>`;
  }else if(type==="select"){
   input=`<select id="${key}" name="${key}" ${required?"required":""}><option value="">-- Pilih ${esc(label)} --</option>${(opts||[]).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("")}</select>`;
  }else{
@@ -173,13 +179,42 @@ function render(){
   const key=f[1];
   if(fileData[key])document.getElementById(key+"_name").textContent="Terpilih: "+fileData[key].name;
  });
+ if(s.fields.some(f=>f[0]==="signature")) initParentSignaturePad();
  drawSteps();
 }
+function initParentSignaturePad(){
+ const canvas=document.getElementById("parentSignature");
+ if(!canvas)return;
+ const ctx=canvas.getContext("2d");
+ const saved=(formData["PERSETUJUAN & TANDA TANGAN"]||{}).tanda_tangan_orang_tua||"";
+ const ratio=Math.max(window.devicePixelRatio||1,1);
+ const width=Math.max(280,canvas.clientWidth||canvas.parentElement.clientWidth||600);
+ const height=190;
+ canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+ canvas.style.height=height+"px";
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);
+ ctx.strokeStyle="#173c30";ctx.lineWidth=2.5;ctx.lineCap="round";ctx.lineJoin="round";
+ if(saved){
+  const img=new Image();img.onload=()=>ctx.drawImage(img,0,0,width,height);img.src=saved;
+ }
+ let drawing=false,hasInk=!!saved;
+ const point=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
+ canvas.onpointerdown=e=>{e.preventDefault();drawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+0.1,p.y+0.1);ctx.stroke();hasInk=true;};
+ canvas.onpointermove=e=>{if(!drawing)return;e.preventDefault();const p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke();};
+ const finish=()=>{if(!drawing)return;drawing=false;if(hasInk){formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:canvas.toDataURL("image/png")};savePSBDraft();}};
+ canvas.onpointerup=finish;canvas.onpointercancel=finish;canvas.onlostpointercapture=finish;
+ document.getElementById("clearSignature").onclick=()=>{
+  ctx.clearRect(0,0,width,height);ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);
+  hasInk=false;formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:""};savePSBDraft();
+ };
+}
+
 function collectCurrent(){
  const s=sections[current],obj={};
  s.fields.forEach(f=>{
   const [type,key]=f;
-  if(type==="file")return;
+  if(type==="file"||type==="signature")return;
   if(type==="radio")obj[key]=document.querySelector(`[name="${key}"]:checked`)?.value||"";
   else if(type==="check")obj[key]=[...document.querySelectorAll(`[name="${key}"]:checked`)].map(x=>x.value);
   else obj[key]=document.getElementById(key)?.value||"";
@@ -197,6 +232,11 @@ function validateCurrent(){
   const [type,key,label,required]=f;
   if(!required||(EDIT_ID&&type==="file"))continue;
   let val;
+  if(type==="signature"){
+   val=(formData[s.title]||{})[key]||"";
+   if(!val){showError("Mohon bubuhkan tanda tangan orang tua/wali terlebih dahulu.");return false;}
+   continue;
+  }
   if(type==="radio")val=document.querySelector(`[name="${key}"]:checked`)?.value;
   else if(type==="check")val=[...document.querySelectorAll(`[name="${key}"]:checked`)].length;
   else if(type==="file")val=fileData[key];
