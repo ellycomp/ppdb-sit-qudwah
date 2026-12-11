@@ -293,15 +293,18 @@ async function savePayment(){
  }catch(err){
   if(receiptWindow&&!receiptWindow.closed)receiptWindow.close();
   let detail=err.message||"Gagal menyimpan pembayaran.";
-  try{
-   if(err.context){
-    const body=await err.context.clone().json();
-    detail=body.error||body.message||detail;
-   }else if(err.response){
-    const body=await err.response.clone().json();
-    detail=body.error||body.message||detail;
-   }
-  }catch(_){}
+  const response=err.context||err.response||null;
+  if(response){
+   try{
+    const raw=await response.clone().text();
+    if(raw){
+     try{const body=JSON.parse(raw);detail=body.error||body.message||body.msg||raw;}
+     catch(_){detail=raw;}
+    }
+    detail="HTTP "+(response.status||"")+(response.statusText?" "+response.statusText:"")+": "+detail;
+   }catch(readErr){detail+="; detail server tidak dapat dibaca: "+(readErr.message||readErr);}
+  }else if(err.details){detail+=" — "+err.details;}
+  console.error("PPDB save_receipt error:",err);
   message("paymentMessage",detail,"error");
  }
  finally{btn.disabled=false;}
