@@ -190,24 +190,83 @@ function initParentSignaturePad(){
  const ratio=Math.max(window.devicePixelRatio||1,1);
  const width=Math.max(280,canvas.clientWidth||canvas.parentElement.clientWidth||600);
  const height=190;
- canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+ canvas.width=Math.round(width*ratio);
+ canvas.height=Math.round(height*ratio);
  canvas.style.height=height+"px";
  ctx.setTransform(ratio,0,0,ratio,0,0);
- ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);
- ctx.strokeStyle="#173c30";ctx.lineWidth=2.5;ctx.lineCap="round";ctx.lineJoin="round";
+ ctx.fillStyle="#ffffff";
+ ctx.fillRect(0,0,width,height);
+ ctx.strokeStyle="#173c30";
+ ctx.lineWidth=2.8;
+ ctx.lineCap="round";
+ ctx.lineJoin="round";
+
+ let hasInk=!!saved;
+ let drawing=false;
+ let lastPoint=null;
+
  if(saved){
-  const img=new Image();img.onload=()=>ctx.drawImage(img,0,0,width,height);img.src=saved;
+  const img=new Image();
+  img.onload=()=>ctx.drawImage(img,0,0,width,height);
+  img.src=saved;
  }
- let drawing=false,hasInk=!!saved;
- const point=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
- canvas.onpointerdown=e=>{e.preventDefault();drawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+0.1,p.y+0.1);ctx.stroke();hasInk=true;};
- canvas.onpointermove=e=>{if(!drawing)return;e.preventDefault();const p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke();};
- const finish=()=>{if(!drawing)return;drawing=false;if(hasInk){formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:canvas.toDataURL("image/png")};savePSBDraft();}};
- canvas.onpointerup=finish;canvas.onpointercancel=finish;canvas.onlostpointercapture=finish;
- document.getElementById("clearSignature").onclick=()=>{
-  ctx.clearRect(0,0,width,height);ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);
-  hasInk=false;formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:""};savePSBDraft();
+
+ const point=e=>{
+  const rect=canvas.getBoundingClientRect();
+  return {x:e.clientX-rect.left,y:e.clientY-rect.top};
  };
+ const saveSignature=()=>{
+  if(!hasInk)return;
+  const image=canvas.toDataURL("image/png");
+  formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:image};
+  canvas.dataset.signed="yes";
+  savePSBDraft();
+ };
+ const stopDrawing=()=>{
+  if(!drawing)return;
+  drawing=false;
+  lastPoint=null;
+  saveSignature();
+ };
+
+ canvas.onpointerdown=e=>{
+  e.preventDefault();
+  drawing=true;
+  hasInk=true;
+  canvas.dataset.signed="yes";
+  try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+  const p=point(e);
+  lastPoint=p;
+  ctx.beginPath();
+  ctx.arc(p.x,p.y,1.4,0,Math.PI*2);
+  ctx.fillStyle="#173c30";
+  ctx.fill();
+ };
+ canvas.onpointermove=e=>{
+  if(!drawing)return;
+  e.preventDefault();
+  const p=point(e);
+  ctx.beginPath();
+  ctx.moveTo(lastPoint.x,lastPoint.y);
+  ctx.lineTo(p.x,p.y);
+  ctx.stroke();
+  lastPoint=p;
+ };
+ canvas.onpointerup=stopDrawing;
+ canvas.onpointercancel=stopDrawing;
+ canvas.onlostpointercapture=stopDrawing;
+ window.addEventListener("pointerup",stopDrawing);
+
+ document.getElementById("clearSignature").onclick=()=>{
+  ctx.clearRect(0,0,width,height);
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(0,0,width,height);
+  hasInk=false;
+  canvas.dataset.signed="";
+  formData["PERSETUJUAN & TANDA TANGAN"]={tanda_tangan_orang_tua:""};
+  savePSBDraft();
+ };
+ if(saved)canvas.dataset.signed="yes";
 }
 
 function collectCurrent(){
@@ -233,6 +292,12 @@ function validateCurrent(){
   if(!required||(EDIT_ID&&type==="file"))continue;
   let val;
   if(type==="signature"){
+   const pad=document.getElementById("parentSignature");
+   const saved=(formData[s.title]||{})[key]||"";
+   if(pad && pad.dataset.signed==="yes" && !saved){
+    formData[s.title]=formData[s.title]||{};
+    formData[s.title][key]=pad.toDataURL("image/png");
+   }
    val=(formData[s.title]||{})[key]||"";
    if(!val){showError("Mohon bubuhkan tanda tangan orang tua/wali terlebih dahulu.");return false;}
    continue;
