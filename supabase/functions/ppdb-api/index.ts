@@ -15,6 +15,9 @@ Deno.serve(async (req) => {
     if (body?.action === "save_receipt") {
       return await saveReceipt(body, req);
     }
+    if (body?.action === "delete_receipt") {
+      return await deleteReceipt(body, req);
+    }
     const data = body?.data ?? {};
     const student = data["DATA CALON SISWA"] ?? {};
     const name = String(student.nama ?? "").trim();
@@ -175,6 +178,45 @@ async function saveReceipt(body: any, req: Request): Promise<Response> {
     throw insertError;
   }
   return reply({ ok: true, payment: saved, fileUrl: row.url_pdf });
+}
+
+
+async function deleteReceipt(body: any, req: Request): Promise<Response> {
+  const authHeader = req.headers.get("Authorization") || "";
+  const jwt = authHeader.replace(/^Bearer\\s+/i, "");
+  if (!jwt) return reply({ error: "Sesi administrator tidak ditemukan." }, 401);
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await supabase.auth.getUser(jwt);
+  if (userError || !userData.user) return reply({ error: "Sesi login tidak valid." }, 401);
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
+  if (profileError || profile?.role !== "admin") return reply({ error: "Akses administrator ditolak." }, 403);
+
+  const paymentId = String(body?.payment_id || "");
+  if (!paymentId) return reply({ error: "ID kwitansi tidak ditemukan." }, 400);
+  const { data: payment, error: findError } = await supabase
+    .from("pembayaran").select("id,url_pdf,nomor_kwitansi").eq("id", paymentId).single();
+  if (findError || !payment) return reply({ error: "Kwitansi tidak ditemukan." }, 404);
+
+  // Hapus berkas PDF dari Drive bila kwitansi memiliki tautan file.
+  const driveMatch = String(payment.url_pdf || "").match(/\\/d\\/file\\/d\\/([^/?]+)/);
+  if (driveMatch?.[1]) {
+    const token = await getGoogleAccessToken();
+    const driveDelete = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveMatch[1]), {
+      method: "DELETE", headers: { Authorization: "Bearer " + token },
+    });
+    if (!driveDelete.ok && driveDelete.status !== 404) {
+      const detail = await driveDelete.text();
+      throw new Error("PDF di Google Drive belum terhapus: " + detail);
+    }
+  }
+
+  const { error: deleteError } = await supabase.from("pembayaran").delete().eq("id", paymentId);
+  if (deleteError) throw deleteError;
+  return reply({ ok: true, message: "Kwitansi " + payment.nomor_kwitansi + " berhasil dihapus." });
 }
 
 async function getGoogleAccessToken(): Promise<string> {
