@@ -12,6 +12,9 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
+    if (body?.action === "save_receipt") {
+      return await saveReceipt(body, req);
+    }
     const data = body?.data ?? {};
     const student = data["DATA CALON SISWA"] ?? {};
     const name = String(student.nama ?? "").trim();
@@ -83,6 +86,96 @@ Deno.serve(async (req) => {
     return reply({ error: e instanceof Error ? e.message : "Terjadi kesalahan server." }, 500);
   }
 });
+
+async function saveReceipt(body: any, req: Request): Promise<Response> {
+  const authHeader = req.headers.get("Authorization") || "";
+  const jwt = authHeader.replace(/^Bearer\\s+/i, "");
+  if (!jwt) return reply({ error: "Sesi administrator tidak ditemukan." }, 401);
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await supabase.auth.getUser(jwt);
+  if (userError || !userData.user) return reply({ error: "Sesi login tidak valid." }, 401);
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
+  if (profileError || profile?.role !== "admin") return reply({ error: "Akses administrator ditolak." }, 403);
+
+  const d = body?.data || {};
+  const registrationId = String(d.pendaftaran_id || "");
+  const amount = Number(d.jumlah || 0);
+  const bill = Number(d.tagihan_awal || 0);
+  const discountPercent = Number(d.diskon_persen || 0);
+  const receiptNo = String(d.nomor_kwitansi || "").trim();
+  if (!registrationId || !receiptNo || amount <= 0 || bill <= 0 ||
+      discountPercent < 0 || discountPercent > 100) {
+    return reply({ error: "Data pembayaran tidak valid." }, 400);
+  }
+
+  const { data: student, error: studentError } = await supabase.from("pendaftaran")
+    .select("id,nomor_pendaftaran,nama_calon_siswa,unit_pendidikan")
+    .eq("id", registrationId).single();
+  if (studentError || !student) return reply({ error: "Data pendaftar tidak ditemukan." }, 404);
+
+  const { data: previous, error: previousError } = await supabase.from("pembayaran")
+    .select("jumlah,tagihan_bersih").eq("pendaftaran_id", registrationId);
+  if (previousError) throw previousError;
+  const paid = (previous || []).reduce((sum: number, row: any) => sum + Number(row.jumlah || 0), 0);
+  const discount = Math.round(bill * discountPercent / 100);
+  const net = bill - discount;
+  const accumulated = paid + amount;
+  const remaining = net - accumulated;
+  if (remaining < 0) return reply({ error: "Pembayaran melebihi sisa tagihan." }, 400);
+  if (String(d.jenis_pembayaran) === "Lunas" && (paid > 0 || amount !== net)) {
+    return reply({ error: "Pembayaran lunas harus satu kali dan sama dengan tagihan bersih." }, 400);
+  }
+  if (!["Angsuran", "Lunas"].includes(String(d.jenis_pembayaran))) {
+    return reply({ error: "Jenis pembayaran tidak valid." }, 400);
+  }
+
+  const pdfBase64 = String(body.pdfBase64 || "");
+  if (!pdfBase64 || pdfBase64.length > 9000000) return reply({ error: "PDF kwitansi tidak valid atau terlalu besar." }, 400);
+  const folderId = Deno.env.get("GOOGLE_DRIVE_FOLDER_ID");
+  if (!folderId) return reply({ error: "GOOGLE_DRIVE_FOLDER_ID belum diatur." }, 503);
+  const token = await getGoogleAccessToken();
+  const safeName = receiptNo.replace(/[^A-Za-z0-9_-]/g, "_") + ".pdf";
+  const bytes = Uint8Array.from(atob(pdfBase64.replace(/^data:application\\/pdf;base64,/, "")), c => c.charCodeAt(0));
+  const boundary = "receipt_" + crypto.randomUUID();
+  const multipart = new Blob([
+    "--" + boundary + "\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n",
+    JSON.stringify({ name: safeName, parents: [folderId] }),
+    "\\r\\n--" + boundary + "\\r\\nContent-Type: application/pdf\\r\\n\\r\\n",
+    bytes, "\\r\\n--" + boundary + "--",
+  ]);
+  const upload = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "multipart/related; boundary=" + boundary },
+    body: multipart,
+  });
+  const uploaded = await upload.json();
+  if (!upload.ok) throw new Error("Unggah kwitansi ke Google Drive gagal: " + (uploaded.error?.message || upload.status));
+
+  const row = {
+    pendaftaran_id: registrationId, nomor_kwitansi: receiptNo,
+    jenis_pembayaran: String(d.jenis_pembayaran), jumlah: amount,
+    diskon_persen: discountPercent, keterangan: String(d.keterangan || ""),
+    nama_pembayar: String(d.nama_pembayar || ""), tanggal_pembayaran: d.tanggal_pembayaran,
+    keperluan: String(d.keperluan || ""), tagihan_awal: bill,
+    nominal_potongan: discount, tagihan_bersih: net,
+    akumulasi_dibayar: accumulated, sisa_tagihan: remaining,
+    cicilan_ke: Number(d.cicilan_ke || 0),
+    url_pdf: uploaded.webViewLink || "https://drive.google.com/file/d/" + uploaded.id + "/view",
+    unit_pendidikan: student.unit_pendidikan,
+  };
+  const { data: saved, error: insertError } = await supabase.from("pembayaran").insert(row).select("*").single();
+  if (insertError) {
+    await fetch("https://www.googleapis.com/drive/v3/files/" + uploaded.id, {
+      method: "DELETE", headers: { Authorization: "Bearer " + token },
+    });
+    throw insertError;
+  }
+  return reply({ ok: true, payment: saved, fileUrl: row.url_pdf });
+}
 
 async function getGoogleAccessToken(): Promise<string> {
   const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
