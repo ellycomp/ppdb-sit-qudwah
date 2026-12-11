@@ -17,6 +17,7 @@ header{background:linear-gradient(125deg,#00452f,#087447);color:#fff;padding:23p
 h2{font-size:19px;color:var(--green);margin:0 0 16px}.muted{color:var(--muted);font-size:13px}
 label{display:block;font-size:13px;font-weight:700;margin:12px 0 7px}
 input,select{width:100%;padding:12px;border:1px solid #d5e3d8;border-radius:9px;font:inherit;background:#fbfdfb;color:var(--ink)}
+.password-wrap{position:relative}.password-wrap input{padding-right:52px}.eye-button{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:42px;height:40px;padding:8px;background:transparent;color:#47665a;display:grid;place-items:center}.eye-button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--orange);color:white}
 button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(--green)}.danger{background:#b83b3b}
 .login{max-width:430px;margin:35px auto}.hidden{display:none!important}.message{font-size:13px;margin-top:12px;line-height:1.5;overflow-wrap:anywhere}.error{color:#b42318}.ok{color:#087447}
@@ -35,7 +36,13 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(
 <h2>Login Administrator</h2>
 <form id="loginForm">
 <label for="email">Email administrator</label><input id="email" type="email" autocomplete="username" value="sitqudwah@gmail.com" required>
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<label for="password">Password</label>
+<div class="password-wrap">
+<input id="password" type="password" autocomplete="current-password" required>
+<button id="togglePassword" class="eye-button" type="button" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password">
+<svg id="eyeIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+</button>
+</div>
 <div style="margin-top:16px"><button id="loginBtn" type="submit">MASUK</button></div>
 <div id="loginMessage" class="message" role="status"></div>
 </form>
@@ -88,6 +95,15 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let registrations=[]; let receiptStaff=[];
 const $=id=>document.getElementById(id);
 function message(id,text,kind=""){const el=$(id);el.textContent=text;el.className="message "+kind;}
+$("togglePassword").addEventListener("click",()=>{
+ const input=$("password"),show=input.type==="password";
+ input.type=show?"text":"password";
+ $("togglePassword").setAttribute("aria-label",show?"Sembunyikan password":"Tampilkan password");
+ $("togglePassword").setAttribute("aria-pressed",String(show));
+ $("eyeIcon").innerHTML=show
+  ?'<path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a16 16 0 01-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/>'
+  :'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>';
+});
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginBtn").disabled=true;message("loginMessage","Memeriksa akun…");
@@ -106,7 +122,8 @@ $("loginForm").addEventListener("submit",async e=>{
 
 let selectedPayments=[];
 let currentSummary={paid:0,count:0};
-const money=n=>"Rp "+Number(n||0).toLocaleString("id-ID");\nasync function staffApi(action,extra={}) {
+const money=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
+async function staffApi(action,extra={}) {
  const {data,error}=await db.auth.getSession(); if(error) throw error;
  const token=data?.session?.access_token; if(!token) throw new Error("Sesi administrator berakhir.");
  const res=await fetch(SUPABASE_URL+"/functions/v1/ppdb-api",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+token},body:JSON.stringify({action,...extra})});
@@ -297,7 +314,9 @@ async function savePayment(){
   if(!payload.tanggal_pembayaran)throw new Error("Tanggal pembayaran wajib diisi.");
   if(!payload.keperluan)throw new Error("Keperluan pembayaran wajib diisi.");
   const previewRow={...payload,nomor_kwitansi:number};
-  const selectedStaff=receiptStaff.find(x=>x.id===$("payReceiver").value);\n  if(!selectedStaff)throw new Error("Pilih petugas penerima yang sudah terdaftar.");\n  const receiver=selectedStaff.nama; const receiverSignature=selectedStaff.signatureData;
+  const selectedStaff=receiptStaff.find(x=>x.id===$("payReceiver").value);
+  if(!selectedStaff)throw new Error("Pilih petugas penerima yang sudah terdaftar.");
+  const receiver=selectedStaff.nama; const receiverSignature=selectedStaff.signatureData;
   message("paymentMessage","Membuat PDF kwitansi dan menyimpan ke Google Drive…");
   const pdfDataUri=await createReceiptPdfDataUri(student,previewRow,{receiver,receiverSignature});
   const {data:sessionData,error:sessionError}=await db.auth.getSession();
