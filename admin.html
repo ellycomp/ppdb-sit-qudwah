@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Admin PPDB | SIT Qudwah</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#075c3b;--green2:#087447;--orange:#f28c28;--ink:#173c30;--muted:#71877d;--bg:#eef5f0;--line:#dce9df}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(125deg,#00452f,#087447);color:#fff;padding:23px 18px}
+.head,.wrap{max-width:1150px;margin:auto}.head{display:flex;justify-content:space-between;align-items:center;gap:12px}.head h1{font-size:21px;margin:0}.head p{font-size:12px;opacity:.85;margin:5px 0 0}
+.wrap{padding:22px 15px 45px}.card{background:#fff;border-radius:15px;padding:22px;margin-bottom:16px;box-shadow:0 8px 28px #06452f10}
+h2{font-size:19px;color:var(--green);margin:0 0 16px}.muted{color:var(--muted);font-size:13px}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 7px}
+input,select{width:100%;padding:12px;border:1px solid #d5e3d8;border-radius:9px;font:inherit;background:#fbfdfb;color:var(--ink)}
+button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--orange);color:white}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f0ea;color:var(--green)}.danger{background:#b83b3b}
+.login{max-width:430px;margin:35px auto}.hidden{display:none!important}.message{font-size:13px;margin-top:12px;line-height:1.5;overflow-wrap:anywhere}.error{color:#b42318}.ok{color:#087447}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.toolbar input{flex:1;min-width:200px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.stat{background:#f5faf6;border:1px solid var(--line);border-radius:11px;padding:15px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;color:var(--green);margin-top:5px}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:750px}th,td{padding:12px 10px;border-bottom:1px solid #e8efe9;text-align:left;font-size:13px;vertical-align:top}th{background:#f4f8f4;color:var(--green)}
+.badge{display:inline-block;border-radius:20px;padding:5px 9px;background:#fff3d8;color:#946600;font-size:11px}.badge.accept{background:#e3f6eb;color:#16804a}.badge.reject{background:#fde8e8;color:#a52b2b}
+.action{display:flex;gap:6px;flex-wrap:wrap}.action button{padding:8px 10px;font-size:11px}.detail{background:#f7faf7;border:1px solid var(--line);border-radius:10px;padding:15px;margin-top:15px;overflow-wrap:anywhere}.detail pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5}
+@media(max-width:600px){.wrap{padding:14px 10px}.card{padding:16px}.stats{grid-template-columns:1fr 1fr}.head h1{font-size:17px}}
+</style>
+</head>
+<body>
+<header><div class="head"><div><h1>Panel Admin PPDB</h1><p>Sekolah Islam Terpadu Qudwah · Sungai Rengit</p></div><button id="logoutBtn" class="secondary hidden" onclick="logout()">KELUAR</button></div></header>
+<main class="wrap">
+<section id="loginCard" class="card login">
+<h2>Login Administrator</h2>
+<form id="loginForm">
+<label for="email">Email administrator</label><input id="email" type="email" autocomplete="username" value="sitqudwah@gmail.com" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<div style="margin-top:16px"><button id="loginBtn" type="submit">MASUK</button></div>
+<div id="loginMessage" class="message" role="status"></div>
+</form>
+</section>
+<section id="dashboard" class="hidden">
+<div class="stats">
+<div class="stat"><small>Total pendaftar</small><strong id="totalCount">0</strong></div>
+<div class="stat"><small>Menunggu verifikasi</small><strong id="waitingCount">0</strong></div>
+<div class="stat"><small>Diterima</small><strong id="acceptedCount">0</strong></div>
+</div>
+<div class="card">
+<h2>Data Pendaftaran</h2>
+<div class="toolbar"><input id="search" type="search" placeholder="Cari nama atau nomor pendaftaran…"><button class="secondary" onclick="loadRegistrations()">MUAT ULANG</button></div>
+<div id="listMessage" class="message muted"></div>
+<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nomor</th><th>Nama calon siswa</th><th>Unit</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="rows"><tr><td colspan="6">Belum ada data.</td></tr></tbody></table></div>
+<div id="detail" class="detail hidden"></div>
+</div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://krctodqnjlmhochsvxm.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_HFtEH08mNMP2RoZG46Q6sg_XT3ova0I";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let registrations=[];
+const $=id=>document.getElementById(id);
+function message(id,text,kind=""){const el=$(id);el.textContent=text;el.className="message "+kind;}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();$("loginBtn").disabled=true;message("loginMessage","Memeriksa akun…");
+ try{
+  const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  if(error)throw error;
+  const {data:profile,error:profileError}=await db.from("profiles").select("full_name,role").eq("id",data.user.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(!profile||profile.role!=="admin"){await db.auth.signOut();throw new Error("Akun ini belum memiliki hak akses administrator.");}
+  $("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");
+  await loadRegistrations();
+ }catch(err){message("loginMessage",err.message||"Login gagal.","error");}
+ finally{$("loginBtn").disabled=false;}
+});
+async function loadRegistrations(){
+ message("listMessage","Memuat data pendaftaran…");
+ $("rows").innerHTML='<tr><td colspan="6">Memuat…</td></tr>';
+ try{
+  const {data,error}=await db.from("pendaftaran").select("id,nomor_pendaftaran,nama_calon_siswa,unit_pendidikan,data,dokumen,status,created_at").order("created_at",{ascending:false});
+  if(error)throw error;registrations=data||[];renderRows();
+  $("totalCount").textContent=registrations.length;
+  $("waitingCount").textContent=registrations.filter(x=>x.status==="Menunggu Verifikasi").length;
+  $("acceptedCount").textContent=registrations.filter(x=>x.status==="Diterima").length;
+  message("listMessage",registrations.length+" data berhasil dimuat.","ok");
+ }catch(err){$("rows").innerHTML='<tr><td colspan="6">Gagal memuat data.</td></tr>';message("listMessage",err.message||"Tidak dapat membaca database.","error");}
+}
+function renderRows(){
+ const q=$("search").value.trim().toLowerCase();
+ const filtered=registrations.filter(x=>(x.nama_calon_siswa+" "+x.nomor_pendaftaran).toLowerCase().includes(q));
+ if(!filtered.length){$("rows").innerHTML='<tr><td colspan="6">Data tidak ditemukan.</td></tr>';return;}
+ $("rows").innerHTML=filtered.map(x=>{
+  const status=x.status||"Menunggu Verifikasi",cls=status==="Diterima"?"accept":status==="Ditolak"?"reject":"";
+  const date=x.created_at?new Date(x.created_at).toLocaleString("id-ID"):"—";
+  return '<tr><td>'+esc(date)+'</td><td>'+esc(x.nomor_pendaftaran)+'</td><td><b>'+esc(x.nama_calon_siswa)+'</b></td><td>'+esc(x.unit_pendidikan)+'</td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td><div class="action"><button class="secondary" onclick="showDetail(\''+x.id+'\')">DETAIL</button><button onclick="changeStatus(\''+x.id+'\')">UBAH STATUS</button></div></td></tr>';
+ }).join("");
+}
+$("search").addEventListener("input",renderRows);
+function showDetail(id){
+ const item=registrations.find(x=>x.id===id);if(!item)return;
+ $("detail").classList.remove("hidden");
+ $("detail").innerHTML='<b>Rincian pendaftaran: '+esc(item.nomor_pendaftaran)+'</b><p>Nama: '+esc(item.nama_calon_siswa)+'</p><p>Unit: '+esc(item.unit_pendidikan)+'</p><p>Status: '+esc(item.status)+'</p><h3>Data formulir</h3><pre>'+esc(JSON.stringify(item.data,null,2))+'</pre><h3>Dokumen</h3>'+((item.dokumen||[]).map(f=>'<p><a target="_blank" rel="noopener" href="'+esc(f.url)+'">'+esc(f.name)+'</a></p>').join("")||"<p>Belum ada dokumen.</p>");
+ $("detail").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function changeStatus(id){
+ const item=registrations.find(x=>x.id===id);if(!item)return;
+ const next=prompt("Masukkan status baru:\nMenunggu Verifikasi\nDiterima\nDitolak",item.status||"Menunggu Verifikasi");
+ if(next===null)return;
+ const allowed=["Menunggu Verifikasi","Diterima","Ditolak"];
+ if(!allowed.includes(next.trim())){alert("Status tidak sesuai pilihan.");return;}
+ try{
+  const {error}=await db.from("pendaftaran").update({status:next.trim(),updated_at:new Date().toISOString()}).eq("id",id);
+  if(error)throw error;await loadRegistrations();message("listMessage","Status pendaftar berhasil diperbarui.","ok");
+ }catch(err){alert("Gagal memperbarui status: "+(err.message||"Kesalahan database"));}
+}
+async function logout(){await db.auth.signOut();registrations=[];$("dashboard").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginCard").classList.remove("hidden");$("password").value="";message("loginMessage","Anda telah keluar.","ok");}
+(async()=>{const {data}=await db.auth.getSession();if(data.session){const {data:p}=await db.from("profiles").select("role").eq("id",data.session.user.id).maybeSingle();if(p?.role==="admin"){$("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");await loadRegistrations();}else await db.auth.signOut();}})();
+</script>
+</body></html>
